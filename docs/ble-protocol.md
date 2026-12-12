@@ -104,7 +104,7 @@ All 10 opcodes handled by `PLAYBACK` (`2a57`) are `Verified (HW)` on `FW 0.4.40`
 
 | Operation | Write (`2a57`) | Notification (`2a57`) | Notes |
 | :--- | :--- | :--- | :--- |
-| Select track / direct tone | `C0 <name:ascii>` | `EC C0 [<sha256:bytes[32]>]` | Returns 34 bytes (`EC C0` + raw SHA-256) for MIDI tracks, or 2 bytes (`EC C0`) for direct waveform names (`testSin<Hz>`, `testRamp<inc>`, `hightone.wav`, `lowtone.wav` — see [midi-and-audio.md](midi-and-audio.md#4-direct-waveform-modes)). Errors: `F7 C0` (invalid MIDI), `F9 C0` (not found), `FB` (low battery). |
+| Select track / direct tone | `C0 <name:ascii>` | `EC C0 [<sha256:bytes[32]>]` | Returns 34 bytes (`EC C0` + raw SHA-256) for MIDI tracks, or 2 bytes (`EC C0`) for direct waveform names (`testSin<Hz>`, `testRamp<inc>`, `hightone.wav`, `lowtone.wav` — see [midi-and-audio.md](midi-and-audio.md#4-direct-waveform-modes-no-midi-upload-required)). Errors: `F7 C0` (invalid MIDI), `F9 C0` (not found), `FB` (low battery). |
 | Start / resume playback | `C1` | `EC C1` | Starts from position `0` (or resumes from paused). Trailing offset bytes (used by legacy V2.x) are accepted but ignored. |
 | Pause | `C2` | `EC C2` | Pauses playback and holds `position_ms`. |
 | Stop | `C4` | `EC C4` | Stops playback and resets `position_ms` to `0`. |
