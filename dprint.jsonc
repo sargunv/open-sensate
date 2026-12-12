@@ -1,0 +1,20 @@
+{
+  "$schema": "https://dprint.dev/schemas/v0.json",
+  "lineWidth": 80,
+  "indentWidth": 2,
+  "useTabs": false,
+  "newLineKind": "lf",
+  "excludes": ["src/generated/**", "dist/**", "pnpm-lock.yaml"],
+  "oxc": {
+    "sortImports": { "newlinesBetween": true },
+    "lineWidth": 80,
+    "proseWrap": "always",
+    "sortPackageJson": false,
+  },
+  "exec": { "commands": [] },
+  "plugins": [
+    "npm:@dprint/oxc@0.55.0",
+    "npm:@dprint/exec@0.9.1/plugin.json@3d65dde97cc4ed73616d0d9c7c446cd2679e7064ff8c128b6a59cdb1a6d09863",
+    "npm:dprint-plugin-markup@0.28.0",
+  ],
+}

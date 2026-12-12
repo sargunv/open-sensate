@@ -1,0 +1,5 @@
+# Single-package repo. pnpm >= 11 applies its built-in release cooldown.
+
+# Plugins type against Vite+'s bundled Vite, so the config type-checks.
+overrides:
+  vite: npm:@voidzero-dev/vite-plus-core@^8.4.2000

@@ -1,0 +1,7 @@
+node_modules/
+dist/
+src/generated/catalog.json
+.env
+.env.*
+mise.local.toml
+.DS_Store
