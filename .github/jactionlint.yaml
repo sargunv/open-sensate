@@ -1,1 +1,10 @@
 profile: correctness
+
+rules:
+  # Pin every action to a commit SHA, with a comment naming its version.
+  unpinned-uses: error
+  missing-version-comment: error
+
+update:
+  # `jactionlint update --apply` keeps the SHA pins.
+  freeze: true
