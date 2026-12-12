@@ -6,7 +6,7 @@ Device internals, firmware release history, recovered hardware pinout, and offic
 
 Sensate V2.9 runs on an Espressif [ESP32-S3](https://www.espressif.com/en/products/socs/esp32-s3) dual-core Xtensa LX7 (`chip_id = 9`) using [ESP-IDF](https://docs.espressif.com/projects/esp-idf/en/stable/esp32s3/)—v5.2-dev on 0.4.31–0.4.40 and v5.3.2 on 0.4.41–0.4.43—and [FreeRTOS](https://www.freertos.org/). Wireless uses Espressif's Bluedroid stack in BLE-only mode; WiFi is compiled out and stubbed in `sfw_wifi`.
 
-Every `29_*.bin` image ends with a 4096-byte [ESP32-S3 Secure Boot v2](https://docs.espressif.com/projects/esp-idf/en/stable/esp32s3/security/secure-boot-v2.html) signature block after the ESP-IDF checksum and SHA-256 footer. At boot, the firmware checks whether [Flash Encryption](https://docs.espressif.com/projects/esp-idf/en/stable/esp32s3/security/flash-encryption.html) and Secure Boot are set to `DISABLED`, `DEVELOPMENT`, or `RELEASE`. Retail units fused in `RELEASE` mode verify Secure Boot v2 signatures in the bootloader and reject unsigned or modified images sent over BLE OTA on `2a55` and `2a56`. Unlocked ESP32-S3 hardware without Secure Boot fuses can run compatible third-party firmware directly.
+Every `29_*.bin` image ends with a 4096-byte [ESP32-S3 Secure Boot v2](https://docs.espressif.com/projects/esp-idf/en/stable/esp32s3/security/secure-boot-v2.html) signature block after the ESP-IDF checksum and SHA-256 footer. At boot, the firmware checks whether [Flash Encryption](https://docs.espressif.com/projects/esp-idf/en/stable/esp32s3/security/flash-encryption.html) and Secure Boot are set to `DISABLED`, `DEVELOPMENT`, or `RELEASE`. Retail units fused in `RELEASE` mode verify Secure Boot v2 signatures in the bootloader and reject unsigned or modified images sent over BLE OTA on `2a55` and `2a56`.
 
 ## Firmware version history
 
@@ -70,10 +70,11 @@ Recovered from peripheral initialization structs in `29_0.4.40.bin`:
 - During an upload, `B0` writes `<track>.txt` and opens `<track>.qrn`, `B7` computes SHA-256 via hardware `esp_sha` / PSA Crypto, and the final `B6` renames `.qrn` to `.mid`. Leftover `.qrn` files and their `.txt` sidecars from interrupted transfers are purged on boot.
 - When `list_tracks` scans `/extflash/midi`, it ignores any entry whose substring starting at the first `.` is not `.mid`, which is why dots inside track names hide them from `C7`.
 - The 60-character lowercase hex serial ID returned by `DA` is derived from the internal flash unique ID, external SPI flash unique ID, and BLE MAC address, falling back to `0123456789...` on error.
+- The external SPI NOR flash chip's exact capacity is not exposed over BLE.
 
 ## Official OTA updates and Firebase distribution
 
-Because retail V2.9 units verify Secure Boot v2 signatures, an open-source companion app that offers firmware updates needs the official signed binaries from Sensate's Firebase backend.
+Sensate distributes signed firmware releases through Firebase and flashes them over BLE on `2a55` and `2a56`.
 
 ### Fetching images from Firebase
 
@@ -107,11 +108,9 @@ GET https://firebasestorage.googleapis.com/v0/b/sensate-96d0d.appspot.com/o/<url
 Authorization: Bearer <idToken>
 ```
 
-Even though Firebase client `google_api_key` values are public project identifiers by design, avoid committing raw `AIzaSy...` strings to public repositories because GitHub Secret Scanning flags Google API key patterns.
-
 ### BLE OTA flashing on `2a55` and `2a56`
 
-Derived from the Android app and V2.9 firmware; untested on live hardware. Do not send `D5`, `D6`, or `D8` unless flashing a verified, signed image for your hardware revision.
+Derived from the Android app and V2.9 firmware; untested on live hardware.
 
 | Step | Characteristic | Write | Expected notification |
 | :--- | :--- | :--- | :--- |
@@ -120,7 +119,3 @@ Derived from the Android app and V2.9 firmware; untested on live hardware. Do no
 | 3. Stream chunks | `2a56` | 500 raw bytes per chunk, last chunk zero-padded, ~20 ms pacing | Starts with `EC` |
 | 4. Apply image | `2a55` | `D8` | Starts with `EC` |
 | 5. Reboot | `2a55` | `D9` | Device schedules reboot |
-
-## Open questions
-
-- The exact byte capacity of the external SPI NOR flash chip mounted at `/extflash` is not exposed over BLE.

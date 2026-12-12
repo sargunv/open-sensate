@@ -115,9 +115,9 @@ Reading `2a57` returns `<state:u8> <position_ms:u32 LE> <loaded_track:ascii0>`:
 
 | State | Meaning | Example |
 | :--- | :--- | :--- |
-| `01` | Loaded / stopped | `01 00000000 626573656E733130 00` — 0 ms, `besens10` |
-| `02` | Playing | `02 CF070000 626573656E733130 00` — 1999 ms, `besens10` |
-| `03` | Paused | `03 CF070000 626573656E733130 00` — 1999 ms, `besens10` |
+| `01` | Loaded / stopped | `01 00000000 626573656E733130 00`, 0 ms, `besens10` |
+| `02` | Playing | `02 CF070000 626573656E733130 00`, 1999 ms, `besens10` |
+| `03` | Paused | `03 CF070000 626573656E733130 00`, 1999 ms, `besens10` |
 
 `position_ms` advances in real-time milliseconds regardless of MIDI tempo, updating at event or buffer boundaries and resetting to 0 on `C4`. During direct waveform playback such as `testSin40`, `state` is `02` and `position_ms` advances normally, while `loaded_track` retains the previously loaded MIDI track name.
 
