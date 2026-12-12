@@ -1,32 +1,28 @@
-# MIDI Format & Onboard Audio Engine (V2.9)
+# MIDI Format and Audio Engine (V2.9)
 
-Specification for authoring custom `.mid` vibration tracks, driving direct real-time waveforms, and understanding Sensate V2.9's onboard WAV sampler ("orchestra").
+Authoring rules for custom vibration tracks, direct real-time waveform modes, and how Sensate V2.9's onboard WAV sample engine plays them.
 
-## 1. MIDI File Requirements (`Verified (HW)` + `Static (FW)`)
+## MIDI file requirements
 
-The onboard parser (`midi[parser]`) validates tracks when selected via `0xC0` on `2a57` (not during upload). Violations succeed during upload/SHA-256 verification but fail selection with **`F7 C0`** (`ERR_MIDI_READ`):
+Sensate validates MIDI files when a track is selected with `C0` on `2a57`, not during upload. An invalid file uploads and passes SHA-256 verification, then fails `C0` with `F7 C0` (`ERR_MIDI_READ`).
 
-1. **SMF Format 1 (`type = 1`) is mandatory.** Format 0 (`type = 0`) is rejected with `F7 C0` even with a valid `instrument_name`.
-2. **Track 0 (conductor track):** Must contain `set_tempo` (`0xFF 0x51`) and `end_of_track` (`0xFF 0x2F`). `time_signature`, `key_signature`, and `smpte_offset` are optional. `ticks_per_beat = 480` is standard.
-3. **Voice tracks (Track 1+):** Every voice track must contain a Meta **`instrument_name` (`0xFF 0x04`)** matching an entry in `/extflash/orchestra/info.bin`. Missing or unrecognized instrument names fail with `F7 C0`.
+Verified on hardware 2.9.10 with firmware 0.4.40 and confirmed in firmware:
 
----
+1. [Standard MIDI File (SMF)](https://midi.org/specs) Format 1 (multi-track, `type = 1`) is required. Format 0 (`type = 0`) is rejected with `F7 C0` even when it includes a valid instrument name.
+2. Track 0 (the conductor track) must include `set_tempo` (`FF 51`) and `end_of_track` (`FF 2F`). Optional metadata such as `time_signature`, `key_signature`, and `smpte_offset` is accepted. Standard resolution is 480 ticks per beat.
+3. Each voice track (Track 1 and up) must contain a Meta `instrument_name` (`FF 04`) matching an entry in `/extflash/orchestra/info.bin`. Missing or unrecognized instrument names fail with `F7 C0`.
 
-## 2. Supported MIDI Events & Authoring Guidelines
+## Supported MIDI events and authoring notes
 
-| Category | Supported Messages | Notes |
-| :--- | :--- | :--- |
-| **Channel events** | **`0x80`** (Note Off), **`0x90`** (Note On), **`0xB0`** with **CC `0x07`** (Channel Volume) | Strictly limited to these three (`Static (FW)`). Any other channel status or CC number logs an unsupported error. |
-| **Meta events** | **`0x03`** (track name, ignored once instrument loaded), **`0x04`** (instrument name), **`0x51`** (set tempo), **`0x2F`** (end of track) | Optional conductor metadata (`time_signature`, `key_signature`, `smpte_offset`) is accepted. |
-| **Polyphony** | Multi-track simultaneous playback | Verified with 3 concurrent voice tracks on `FW 0.4.40`. True multi-slot polyphony was introduced in `FW 0.4.40` (earlier V2.9 builds trimmed overlapping notes). |
-| **Note range & velocity** | Tested **`12..84`**; factory tracks concentrate in **`36..48`** | Low notes (`36..48`) match the near-infrasonic resonance of the bone-conduction transducer; factory velocities are typically `97–110`. |
-| **Amplitude envelopes** | **CC `0x07`** (`0..127`) | Shapes smooth swells/fades during sustained notes. The sampler also applies attack/release envelopes to active note slots. |
+- Channel events are strictly limited to Note Off (`80`), Note On (`90`), and Control Change (`B0`) for CC 7 (Channel Volume), confirmed in firmware. Any other channel message or CC number logs an unsupported error.
+- Supported Meta events include `03` (track name, ignored once an instrument is loaded), `04` (instrument name), `51` (set tempo), and `2F` (end of track).
+- Multi-track simultaneous playback works cleanly and was verified with three concurrent voice tracks on firmware 0.4.40. True multi-slot polyphony was introduced in firmware 0.4.40; earlier V2.9 builds trimmed overlapping notes.
+- Notes 12 through 84 parse and play cleanly. Factory tracks concentrate in notes 36–48 (the transducer's near-infrasonic resonance band) with velocities around 97–110.
+- CC 7 (0–127) shapes smooth swells and fades during sustained notes, and the sampler also applies attack and release envelopes to active note slots.
 
----
+## Verified onboard voices
 
-## 3. Verified Onboard Voices (`instrument_name`)
-
-All 9 strings below were uploaded in Type-1 MIDI tracks and verified live (`EC C0`) on `FW 0.4.40`:
+All nine `instrument_name` strings below were uploaded in Type-1 MIDI tracks and verified live (`EC C0`) on firmware 0.4.40:
 
 - `Sine Ten Seconds Low`
 - `Sine Wave`
@@ -36,32 +32,24 @@ All 9 strings below were uploaded in Type-1 MIDI tracks and verified live (`EC C
 - `PWM Hard Bass`
 - `Fat Jupi AmbiFall`
 - `Operator Two`
-- `Alchemists Wavetable` *(accepted both with and without the trailing space present in factory assets)*
+- `Alchemists Wavetable` (accepted with or without the trailing space present in factory assets)
 
----
+## Direct waveform modes
 
-## 4. Direct Waveform Modes (No MIDI Upload Required)
+Before opening `/extflash/midi/<name>.mid`, `C0` checks four special names that bypass the MIDI parser and drive the audio buffer directly (verified on hardware 2.9.10 with firmware 0.4.40). Each replies with a 2-byte `EC C0` ACK and no SHA-256; start and stop with `C1` and `C4`, and scale intensity with `C9`.
 
-`Verified (HW)` + `Static (FW)`
+- `testSin<Hz>` (for example `testSin40`) generates a real-time pure sine wave at the integer frequency parsed by `atoi()` after `testSin`.
+- `testRamp<inc>` (for example `testRamp10`) generates a direct linear ramp waveform with step `inc`.
+- `hightone.wav` generates a 500 Hz certification sine wave.
+- `lowtone.wav` generates a low-frequency certification wave.
 
-Before opening `/extflash/midi/<name>.mid`, `0xC0` (`setfile`) checks four special names that bypass the MIDI parser and drive the I2S buffer generator directly. Each returns a 2-byte `EC C0` ACK (no SHA-256); start/stop with `0xC1`/`0xC4` and scale amplitude with `0xC9`:
+During direct waveform playback, `READ 2a57` reports state `02` (playing) and advances `position_ms` normally while keeping the previously loaded MIDI track name.
 
-| Special Name (`0xC0`) | Generated Output |
-| :--- | :--- |
-| `testSin<Hz>` (e.g. `testSin40`) | Real-time pure sine wave at `<Hz>` (integer parsed via `atoi()` after `"testSin"`). |
-| `testRamp<inc>` (e.g. `testRamp10`) | Direct linear ramp waveform with step `<inc>`. |
-| `hightone.wav` | Direct 500 Hz certification sine wave. |
-| `lowtone.wav` | Direct low-frequency certification wave. |
+## Onboard sampler and orchestra internals
 
-During playback, `READ 2a57` reports `state = 0x02` and advances `position_ms` normally, while the filename field retains the previously loaded MIDI track name.
+Confirmed from V2.9 firmware binaries:
 
----
-
-## 5. Onboard Sampler & Orchestra Internals (`Static (FW)`)
-
-Rather than synthesizing waveforms with real-time oscillators, V2.9 plays pre-recorded mono PCM `.wav` samples stored on external flash:
-
-- **I2S output:** **8000 Hz** (`0x1F40`), **16-bit**, mono PCM fed via double-buffered 2048-byte DMA buffers (`ampbufld` / `ampbufch`). Master volume (`Gain` + `Attn`, persisted in NVS) is applied in software to the 16-bit PCM stream.
-- **Orchestra index (`/extflash/orchestra/info.bin`):** Binary index starting with 4-byte ASCII magic `"oasd"`, followed by 4-byte metadata parameters (including instrument count) and per-instrument records mapping `instrument_name` strings to `(midi_note -> wav_filename)` entries.
-- **WAV sample validation (`midi[instrument]`):** Standard RIFF `WAVE` (`fmt ` + `data` chunks), **uncompressed PCM only**, **mono (1 channel)**, validated sample rate and bits-per-sample. Active note slots resample (interpolate or undersample) each `.wav` on the fly to the 8000 Hz output rate and mix across polyphonic slots.
-- **Streaming MIDI window (`FW >= 0.4.40`):** `midi[parser]` merges tracks chronologically into a bounded in-memory event queue (`restricted to %ld events in memory`) and refills from `/extflash/midi/<name>.mid` during playback so large MIDI files do not exhaust RAM.
+- Rather than synthesizing notes with oscillators, V2.9 plays pre-recorded mono PCM [WAV](https://en.wikipedia.org/wiki/WAV) samples over [I2S](https://en.wikipedia.org/wiki/I%C2%B2S) at 8000 Hz, 16-bit mono, using two 2048-byte ping-pong DMA buffers (`ampbufld` and `ampbufch`). Master volume (gain and attenuation, persisted in [NVS](https://docs.espressif.com/projects/esp-idf/en/stable/esp32s3/api-reference/storage/nvs_flash.html)) is scaled in software into the 16-bit PCM stream.
+- The orchestra index at `/extflash/orchestra/info.bin` begins with the 4-byte ASCII magic `oasd`, followed by 4 bytes of metadata parameters (including the instrument count) and per-instrument records mapping each `instrument_name` and MIDI note number to a WAV filename.
+- Each sample must be a standard RIFF `WAVE` file with uncompressed mono PCM data. The engine resamples (interpolates or undersamples) each active note slot on the fly to 8000 Hz and mixes active slots together.
+- Starting in firmware 0.4.40, `midi[parser]` merges tracks chronologically into a bounded in-memory event queue and refills from `/extflash/midi/<name>.mid` during playback instead of loading the entire file into RAM.

@@ -1,51 +1,58 @@
-# Sensate BLE Protocol & Firmware Documentation
+# Sensate BLE Protocol and Firmware
 
-Open, clean-room technical documentation for the **Sensate** ("Pebble") tactile relaxation device—covering its Bluetooth Low Energy (BLE) GATT protocol, MIDI/tone synthesis engine, ESP32-S3 hardware internals, and OTA firmware distribution.
+Unofficial technical documentation for the Sensate ("Pebble") tactile relaxation device, derived from live Bluetooth probing and static analysis of the Android companion app and firmware images.
 
-## Mental Model
+## How Sensate works
 
-- **BLE-only tactile transducer:** Sensate does **not** use Bluetooth Classic audio (A2DP). Audible soundscapes play on the host device; Sensate plays synchronized infrasonic vibrations.
-- **No pairing, bonding, encryption, or cloud auth:** Connect directly via GATT without OS Bluetooth pairing. All playback, telemetry, LED, and track management commands work completely offline.
-- **Sample-based MIDI player + direct tone generator:** Tracks are stored on external flash as Type-1 MIDI files (`.mid`) and played through an onboard 8 kHz PCM `.wav` sample bank. Clients can also trigger real-time sine/ramp waves without uploading a MIDI file.
+Sensate is a [Bluetooth Low Energy (BLE)](https://en.wikipedia.org/wiki/Bluetooth_Low_Energy) device that drives an infrasonic bone-conduction transducer. Audible soundscapes play on the phone or computer while Sensate receives control commands over BLE and generates synchronized vibrations on its own.
 
-## Hardware Generations
+All playback, track management, LED, and battery commands run unencrypted over [GATT](https://learn.adafruit.com/introduction-to-bluetooth-low-energy/gatt), BLE's service-and-characteristic model for reading, writing, and subscribing to data. No OS Bluetooth pairing, bonding, or cloud account is required.
 
-| Generation | MCU Architecture | BLE Service | Status in These Docs |
-| :--- | :--- | :--- | :--- |
-| **V2.9** (`HW 2.9.x`, `FW 0.4.x`) | Single **ESP32-S3** + external QSPI NOR flash | Custom `1813` (`2a55`–`2a5b`) | Primary focus — verified live on `HW 2.9.10` / `FW 0.4.40` and static-checked through `FW 0.4.43` |
-| **V1 / V2.3 / V2.4** | Dual **Nordic nRF52** (BLE) + **STM32** (audio) | Stream `fff1` / `fff2` | Documented separately in [docs/legacy-protocol.md](docs/legacy-protocol.md) (untested on hardware) |
+Vibration tracks are stored on the device's flash filesystem as [Standard MIDI Files](https://midi.org/specs) and rendered locally through an onboard sample bank. The firmware also supports real-time sine and ramp waveforms without uploading a MIDI file.
 
-## 60-Second Quickstart (V2.9)
+## Hardware generations
 
-To make a Sensate V2.9 vibrate immediately without uploading any MIDI track:
+- **V2.9** (hardware 2.9.x, firmware 0.4.x) uses a single [ESP32-S3](https://www.espressif.com/en/products/socs/esp32-s3) with external Quad-SPI flash and exposes a custom GATT service (`1813`) with characteristics `2a55` through `2a5b`. These docs focus on V2.9, verified live on hardware 2.9.10 with firmware 0.4.40 and checked statically through firmware 0.4.43.
+- **V1, V2.3, and V2.4** used an older dual-microcontroller design pairing a Nordic nRF52 for Bluetooth with an STM32 for audio, multiplexing commands over two stream characteristics (`fff1` and `fff2`). Those revisions are documented separately in [docs/legacy-protocol.md](docs/legacy-protocol.md) from static analysis only.
 
-1. Wake the device (hold the power button until the LED lights up).
-2. Scan for a BLE peripheral whose local name starts with **`BioSelf `** (`FW <= 0.4.41`) or **`Sensate `** (`FW >= 0.4.42`).
-3. Connect directly via GATT (no bonding), request **MTU 512**, and enable notifications on **`2a57`** (`00002a57-0000-1000-8000-00805f9b34fb`).
-4. Send these writes to **`2a57`**, waiting for each notification ACK (~40 ms pacing):
+## Quickstart (V2.9)
 
-| Step | Write (`2a57`) | Expected Notification (`2a57`) | Effect |
-| :--- | :--- | :--- | :--- |
-| 1. Set gentle intensity (`20/95`) | `C9 14` | `EC C9` | Sets output intensity |
-| 2. Select direct 40 Hz sine wave | `C0` + ASCII `"testSin40"` | `EC C0` | Loads real-time 40 Hz sine generator |
-| 3. Start vibration | `C1` | `EC C1` | Begins 40 Hz tactile output |
-| 4. Stop vibration | `C4` | `EC C4` | Stops output and resets position |
+To vibrate a Sensate V2.9 without uploading a MIDI file:
 
-*(To play a factory track instead, substitute `"besens10"` in step 2; `0xC0` will reply with `EC C0` + its 32-byte SHA-256.)*
+1. Hold the power button until the LED lights up.
+2. Scan for a BLE device whose local name starts with `BioSelf ` (firmware 0.4.41 and earlier) or `Sensate ` (firmware 0.4.42 and later).
+3. Connect directly over GATT without OS Bluetooth pairing, request an [MTU](https://en.wikipedia.org/wiki/Maximum_transmission_unit) (maximum packet size) of 512 bytes, and enable notifications on characteristic `2a57` (`00002a57-0000-1000-8000-00805f9b34fb`).
+4. Write the commands below to `2a57`, waiting for each notification reply with about 40 ms between writes:
 
-## Documentation Map
+```text
+# 1. Set intensity to 20 (range 0..95)
+WRITE  2a57  C9 14
+NOTIFY 2a57  EC C9
 
-| Document | Audience & Scope |
-| :--- | :--- |
-| **[BLE Wire Protocol (V2.9)](docs/ble-protocol.md)** | **Client / library authors.** Discovery, MTU/pacing, GATT table, framing & error codes, every V2.9 opcode (`2a55`–`2a5b`), live status reads, file upload/delete flows, and protocol invariants. |
-| **[MIDI Format & Audio Engine](docs/midi-and-audio.md)** | **Track authors & synth implementers.** SMF Type-1 constraints, supported MIDI events/CCs, the 9 onboard voice names, direct waveform modes (`testSin<Hz>`), and the 8 kHz WAV sampler ("orchestra"). |
-| **[Firmware, Hardware & OTA](docs/firmware-and-hardware.md)** | **Firmware/hardware researchers & compatible-FW authors.** ESP32-S3 architecture, Secure Boot v2 reality check, firmware version history (`0.4.31`–`0.4.43`), recovered GPIO pinout, `/extflash` LittleFS layout, and official Firebase + BLE OTA flow. |
-| **[Legacy Protocol (V1 / V2.3 / V2.4)](docs/legacy-protocol.md)** | **Older hardware owners.** Dual-MCU `fff1`/`fff2` stream protocol, 16-byte block transfers, and V2.4 Type-0 MIDI notes. |
+# 2. Select a direct 40 Hz sine wave (or "besens10" for a factory MIDI track)
+WRITE  2a57  C0 74 65 73 74 53 69 6E 34 30   # "testSin40"
+NOTIFY 2a57  EC C0
 
-## Verification Legend
+# 3. Start playback
+WRITE  2a57  C1
+NOTIFY 2a57  EC C1
 
-Claims throughout these docs use three provenance levels so readers can distinguish live-tested behavior from static analysis:
+# 4. Stop playback
+WRITE  2a57  C4
+NOTIFY 2a57  EC C4
+```
 
-- **`Verified (HW)`** — Confirmed live over BLE against Sensate V2.9 (`HW 2.9.10`, `FW 0.4.40`).
-- **`Static (FW)`** — Confirmed from disassembly/inspection of V2.9 ESP32-S3 firmware images (`0.4.31`–`0.4.43`) or legacy firmware packages.
-- **`Static (APK)`** — Derived from static inspection of the Android companion app (`com.bioself.sensatepebble` v1.9.9.4); not yet verified on live hardware.
+## Contents
+
+- [BLE protocol (V2.9)](docs/ble-protocol.md): discovery, GATT characteristics, response framing, commands for `2a55`–`2a5b`, live playback status, and MIDI upload and deletion.
+- [MIDI format and audio engine](docs/midi-and-audio.md): Standard MIDI File Type 1 rules, supported events, the nine onboard voices, direct waveform modes, and the 8 kHz WAV sample engine.
+- [Firmware, hardware, and OTA](docs/firmware-and-hardware.md): ESP32-S3 architecture, Secure Boot v2 constraints, firmware version history (0.4.31–0.4.43), GPIO pinout, external flash layout, and Firebase/BLE updates.
+- [Legacy protocol (V1 / V2.3 / V2.4)](docs/legacy-protocol.md): static-only notes for the older nRF52 and STM32 stream protocol and V2.4 MIDI format.
+
+## Evidence levels
+
+Where a distinction matters, the docs note how a behavior was established:
+
+- Verified on hardware means tested live over BLE against Sensate V2.9 (hardware 2.9.10, firmware 0.4.40).
+- From firmware means confirmed by static inspection of firmware binaries (V2.9 0.4.31–0.4.43 or legacy images).
+- From Android app means derived from static inspection of `com.bioself.sensatepebble` v1.9.9.4 and not tested on hardware.

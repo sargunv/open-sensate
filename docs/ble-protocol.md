@@ -1,171 +1,155 @@
-# Sensate V2.9 BLE Wire Protocol
+# Sensate V2.9 BLE Protocol
 
-Canonical GATT wire specification for **Sensate V2.9** (`HW 2.9.x`, `FW 0.4.x`). For older V1 / V2.3 / V2.4 hardware, see [legacy-protocol.md](legacy-protocol.md). For BLE OTA flashing (`2a55`/`2a56`), see [firmware-and-hardware.md](firmware-and-hardware.md#6-official-ota-updates--firebase-distribution).
+Bluetooth Low Energy protocol reference for Sensate V2.9 (hardware 2.9.x, firmware 0.4.x). All playback, info, battery, LED, and track management commands below were verified live on hardware 2.9.10 with firmware 0.4.40 and confirmed unchanged in firmware 0.4.43.
 
-## 1. Conventions
+For older V1, V2.3, and V2.4 hardware, see [legacy-protocol.md](legacy-protocol.md). For BLE firmware updates (`2a55` and `2a56`), see [firmware-and-hardware.md](firmware-and-hardware.md#official-ota-updates-and-firebase-distribution).
 
-- **Byte order:** Multi-byte integers are little-endian (`u16 LE`, `u32 LE`).
-- **Strings:** `ascii` is raw ASCII with no NUL terminator; `ascii0` is NUL-terminated ASCII.
-- **Hex notation:** Unprefixed space-separated hex bytes denote wire payloads (e.g., `ED A2 3B 00 12 0F`).
-- **Verification tags:** `Verified (HW)` = tested live on `HW 2.9.10` / `FW 0.4.40`; `Static (FW)` = confirmed in `0.4.31`–`0.4.43` firmware binaries; `Static (APK)` = derived from Android app v1.9.9.4.
+## Conventions
 
----
+- Multi-byte integers are little-endian (`u16 LE`, `u32 LE`).
+- `ascii` denotes raw ASCII bytes without a NUL terminator, and `ascii0` denotes NUL-terminated ASCII.
+- Unprefixed space-separated hex pairs denote raw bytes on the wire (for example, `ED A2 3B 00 12 0F`).
 
-## 2. Discovery & Connection
+## Discovery and connection
 
-- **Advertising local name:** `BioSelf XXXX` on `FW <= 0.4.41`, changed to **`Sensate XXXX`** in `FW >= 0.4.42` (`XXXX` = last two bytes of BLE MAC in uppercase hex; fallback `"BioSelf"` / `"Sensate"`; bootloader/legacy units may advertise `"ARC BOOT"`). Match on local name rather than advertised service UUIDs. (`Verified (HW)` + `Static (FW)`)
-- **No bonding:** Connect directly via GATT without OS Bluetooth pairing. (`Verified (HW)`)
-- **MTU:** Request **MTU 512** (automatic on macOS CoreBluetooth; explicit `requestMtu(512)` on Android). Required for 256-byte MIDI transfer chunks. (`Verified (HW)`)
-- **Notifications:** Enable notifications (`CCCD 0x2902`) on all notifiable characteristics in service `1813` before writing commands. (`Verified (HW)`)
-- **Pacing:** Wait for each command's notification response and pace subsequent writes by **~40 ms** (`20 ms` for OTA chunks). (`Verified (HW)`)
-- **Auto-sleep:** The device enters deep sleep after a few minutes of BLE inactivity (`FW >= 0.4.42` dynamically extends the idle timeout up to `2.5x` default during active sessions). Wake with a button press. (`Verified (HW)` + `Static (FW)`)
+Sensate uses [Bluetooth Low Energy](https://en.wikipedia.org/wiki/Bluetooth_Low_Energy) with [GATT](https://learn.adafruit.com/introduction-to-bluetooth-low-energy/gatt), which organizes BLE communication into services and characteristics that a client reads, writes, or subscribes to for notifications.
 
----
+- **Advertising name:** Firmware 0.4.41 and earlier advertises as `BioSelf XXXX`, where `XXXX` is the last two bytes of the Bluetooth MAC address in uppercase hex. Starting in firmware 0.4.42, the prefix changed to `Sensate XXXX`. If the MAC cannot be read, the firmware falls back to `BioSelf` or `Sensate`, and bootloader-mode or legacy units may advertise `ARC BOOT`. Scan by local name rather than service UUID, since the service UUID is not always present in the advertisement.
+- **No pairing:** Connect directly over GATT. Pairing through OS Bluetooth settings interferes with GATT access.
+- **Packet size ([MTU](https://en.wikipedia.org/wiki/Maximum_transmission_unit)):** Request an MTU of 512 bytes. macOS CoreBluetooth negotiates this automatically, while Android clients must call `requestMtu(512)`. A 512-byte MTU is required for 256-byte MIDI upload chunks.
+- **Notifications:** Enable notifications on all notifiable characteristics in service `1813` (by writing `01 00` to each characteristic's `0x2902` Client Characteristic Configuration Descriptor) before sending commands.
+- **Pacing:** Wait for each command's notification reply and pause roughly 40 ms before sending the next write (20 ms between OTA chunks).
+- **Auto-sleep:** The device enters deep sleep after a few minutes of BLE inactivity. Starting in firmware 0.4.42, the firmware extends the idle timeout up to 2.5x default during active sessions. Hold the power button to wake it.
 
-## 3. GATT Profile
+## GATT profile
 
-**Primary Service UUID:** `00001813-0000-1000-8000-00805f9b30fb`
+Primary service UUID: `00001813-0000-1000-8000-00805f9b30fb`
 
-> [!NOTE]
-> Characteristics reuse standard 16-bit SIG UUID numbers (`2a55`–`2a5b`) under custom base service `...5f9b30fb`, so generic BLE scanners display unrelated SIG names (such as "SC Control Point" or "CSC Measurement").
+The characteristics reuse standard 16-bit Bluetooth SIG numbers (`2a55`–`2a5b`) inside a custom service base UUID, so generic BLE scanners display unrelated SIG names such as "SC Control Point" or "CSC Measurement".
 
-| Short UUID | Full UUID | Firmware Module | Properties | Role |
+| Short UUID | Full UUID | Firmware module | Properties | Role |
 | :--- | :--- | :--- | :--- | :--- |
-| `2a55` | `00002a55-0000-1000-8000-00805f9b34fb` | `OTA_Control` | `read`, `write`, `notify` | Device info (`0xD1`, `0xD2`, `0xDA`) & OTA control |
-| `2a56` | `00002a56-0000-1000-8000-00805f9b34fb` | `OTA_Data` | `read`, `write`, `notify` | OTA firmware image chunks |
-| `2a57` | `00002a57-0000-1000-8000-00805f9b34fb` | `PLAYBACK` | `read`, `write`, `notify` | Playback, volume, RGB LED, direct tones, & live status (`READ`) |
-| `2a58` | `00002a58-0000-1000-8000-00805f9b34fb` | `FILE_Control` | `read`, `write`, `notify` | Track transfer & deletion (`0xB0`–`0xB7`) |
-| `2a59` | `00002a59-0000-1000-8000-00805f9b34fb` | `FILE_Data` | `read`, `write`, `notify` | Raw `.mid` payload chunks (256 B/chunk) |
-| `2a5a` | `00002a5a-0000-1000-8000-00805f9b34fb` | `DEVCONTROL` | `read`, `write`, `notify` | Battery percentage (`READ`), extended battery (`0xA2`), & auth-gated factory controls |
-| `2a5b` | `00002a5b-0000-1000-8000-00805f9b34fb` | `ListTracks` | `read`, `write`, `notify` | Track list trigger (`0xC7`) & chunked JSON track list (`READ`) |
+| `2a55` | `00002a55-0000-1000-8000-00805f9b34fb` | `OTA_Control` | read, write, notify | Device info (`D1`, `D2`, `DA`) and OTA control |
+| `2a56` | `00002a56-0000-1000-8000-00805f9b34fb` | `OTA_Data` | read, write, notify | OTA firmware image chunks |
+| `2a57` | `00002a57-0000-1000-8000-00805f9b34fb` | `PLAYBACK` | read, write, notify | Playback, volume, RGB LED, direct tones, and status read |
+| `2a58` | `00002a58-0000-1000-8000-00805f9b34fb` | `FILE_Control` | read, write, notify | Track upload control, version query, and delete |
+| `2a59` | `00002a59-0000-1000-8000-00805f9b34fb` | `FILE_Data` | read, write, notify | Raw MIDI payload chunks (256 bytes each) |
+| `2a5a` | `00002a5a-0000-1000-8000-00805f9b34fb` | `DEVCONTROL` | read, write, notify | Battery read, extended battery (`A2`), and factory controls |
+| `2a5b` | `00002a5b-0000-1000-8000-00805f9b34fb` | `ListTracks` | read, write, notify | Track list trigger (`C7`) and chunked JSON read |
 
----
+## Response framing and status codes
 
-## 4. Response Framing & Status Codes
+Commands are written to a characteristic and acknowledged asynchronously by a GATT notification on the same characteristic.
 
-Writes are acknowledged asynchronously via a **GATT Notification** on the same characteristic.
+| Prefix | Meaning | Format |
+| :--- | :--- | :--- |
+| `E0` | File version | `E0 B4 <version:u16 LE>` |
+| `E9` | Volume query | `E9 CA <level:u8>` |
+| `EB` | RGB LED query | `EB CC <r:u8> <g:u8> <b:u8> <mode:u8>` |
+| `EC` | Command OK / ACK | `EC <opcode> [payload...]` (or `EC <subtype> <payload>` on `2a55`) |
+| `ED` | Battery telemetry | `ED A2 <pct:u8> <usb:u8> <mv:u16 LE>` |
+| `EF` | File SHA-256 | `EF B7 <digest:bytes[32]>` |
+| `F7` | MIDI read/parse error | `F7 C0` |
+| `F8` | Retryable file-select error | `F8 ...` (from Android app) |
+| `F9` | Track not found | `F9 C0` |
+| `FB` | Battery too low | `FB ...` (from Android app) |
+| `FF` | Unsupported opcode | `FF <opcode>` |
 
-| Prefix | Meaning | Wire Format | Status |
+## Command reference
+
+### Device information (`2a55`)
+
+| Operation | Write | Notification | Example |
 | :--- | :--- | :--- | :--- |
-| `0xE0` | File version response | `E0 B4 <version:u16 LE>` | `Verified (HW)` |
-| `0xE9` | Volume query response | `E9 CA <volume:u8>` | `Verified (HW)` |
-| `0xEB` | RGB LED query response | `EB CC <r:u8> <g:u8> <b:u8> <mode:u8>` | `Verified (HW)` |
-| `0xEC` | Command OK / ACK | `EC <opcode> [payload...]` (or `EC <subtype> <payload>` on `2a55`) | `Verified (HW)` |
-| `0xED` | Battery telemetry response | `ED A2 <pct:u8> <usb_connected:u8> <mv:u16 LE>` | `Verified (HW)` |
-| `0xEF` | File SHA-256 response | `EF B7 <digest:bytes[32]>` | `Verified (HW)` |
-| `0xF7` | MIDI read / parse error (`ERR_MIDI_READ`) | `F7 C0` | `Verified (HW)` |
-| `0xF8` | Retryable file-select error | `F8 ...` | `Static (APK)` |
-| `0xF9` | Track / file not found | `F9 C0` | `Verified (HW)` |
-| `0xFB` | Battery too low to play / update | `FB ...` | `Static (APK)` |
-| `0xFF` | Unsupported / invalid opcode on characteristic | `FF <opcode>` | `Verified (HW)` |
+| Hardware version | `D2` | `EC E3 <ver:ascii>` | `EC E3 32 2E 39 2E 31 30` (`2.9.10`) |
+| Firmware version | `D1` | `EC E2 <ver:ascii>` | `EC E2 30 2E 34 2E 34 30` (`0.4.40`) |
+| Serial ID | `DA` | `EC EE <hex:ascii[60]>` | `EC EE` followed by 60 lowercase hex chars |
 
----
+The official Android app parses the patch number after `0.4.` (for example, `40` from `0.4.40`). Firmware above 34 returns the selected track's 32-byte SHA-256 directly in the `C0` response, so clients do not need a separate per-track version check.
 
-## 5. Command Reference
+### Battery telemetry and device control (`2a5a`)
 
-All opcode dispatch tables on `2a55`, `2a57`, `2a58`, `2a5a`, and `2a5b` are identical across `FW 0.4.40` and `FW 0.4.43` (`Static (FW)`).
+The official Android app never accesses `2a5a` (it only reacts to `FB` low-battery errors on `C0`), but the characteristic works on stock firmware:
 
-### 5.1 Device Information (`2a55`)
+- Reading `2a5a` returns a single `u8` battery percentage from 0 to 100 (for example, `3B` for 59% or `45` for 69%).
+- Writing `A2` to `2a5a` replies with a 6-byte notification `ED A2 <pct:u8> <usb:u8> <mv:u16 LE>`. The `usb` byte is a boolean USB-present flag from the hardware charge-detect pin (`00` on battery, `01` on USB power), not a separate charging or full-charge enum. For example, `ED A2 45 01 5A 0F` reports 69%, USB connected, and 3930 mV.
+- Opcodes `A0` and `A1` (factory USB console) and `A3` and `A4` (WiFi, which is disabled in firmware) are auth-gated factory controls (from firmware).
 
-| Operation | Write (`2a55`) | Notification (`2a55`) | Example | Status |
-| :--- | :--- | :--- | :--- | :--- |
-| Hardware version | `D2` | `EC E3 <ver:ascii>` | `EC E3 32 2E 39 2E 31 30` (`"2.9.10"`) | `Verified (HW)` |
-| Firmware version | `D1` | `EC E2 <ver:ascii>` | `EC E2 30 2E 34 2E 34 30` (`"0.4.40"`) | `Verified (HW)` |
-| Serial ID | `DA` | `EC EE <hex:ascii[60]>` | `EC EE <60 lowercase hex chars>` | `Verified (HW)` |
+### Track listing (`2a5b`)
 
-> [!TIP]
-> The official app parses the patch number after `"0.4."` (e.g. `"0.4.40"` → `40`); firmware `> 34` returns the selected track's 32-byte SHA-256 directly in the `0xC0` response, avoiding separate `0xB4` version checks.
-
-### 5.2 Battery Telemetry & Device Control (`2a5a`)
-
-| Operation | Action (`2a5a`) | Response (`2a5a`) | Notes | Status |
-| :--- | :--- | :--- | :--- | :--- |
-| Battery percentage | `READ` | `<pct:u8>` (`0x00`–`0x64`) | e.g. `3B` (`59%`), `45` (`69%`) | `Verified (HW)` |
-| Extended battery status | `WRITE A2` | `ED A2 <pct:u8> <usb:u8> <mv:u16 LE>` | `usb`: `0x00` = battery, `0x01` = USB power connected (boolean from `charge_det`, not a separate charging/full enum). Example: `ED A2 45 01 5A 0F` → `69%`, USB on, `3930 mV`. | `Verified (HW)` + `Static (FW)` |
-| Factory controls | `WRITE A0`/`A1` (USB console), `A3`/`A4` (WiFi) | Auth-gated | Factory/debug only; WiFi itself is disabled in firmware (`Static (FW)`). | `Static (FW)` |
-
-*(Note: The official Android app never accesses `2a5a` or sends `0xA2`; it only reacts to `0xFB` low-battery errors on `0xC0`.)*
-
-### 5.3 Track Listing (`2a5b`)
-
-`Verified (HW)`
-
-1. Write `C7` to `2a5b` → wait for notification `EC C7`.
-2. Repeatedly `READ 2a5b` and concatenate chunks until a chunk ends with `0x00`.
-3. Strip the leading `0xEC` byte (and optional `0xC7`) and trailing `0x00`. The payload is a UTF-8 JSON array of track names (without `.mid` extension):
+1. Write `C7` to `2a5b` and wait for notification `EC C7`.
+2. Repeatedly read `2a5b` and concatenate chunks until a chunk ends with `00`.
+3. Strip the leading `EC` byte (and `C7` if present) and the trailing `00`. The remaining bytes are a UTF-8 JSON array of track names without the `.mid` extension:
 
 ```json
 ["avian10", "avian20", "besens10", "besens20", "bigsleep30", "fore20"]
 ```
 
-### 5.4 Playback, Volume, RGB LED & Direct Waveforms (`2a57`)
+### Playback, volume, RGB LED, and direct waveforms (`2a57`)
 
-All 10 opcodes handled by `PLAYBACK` (`2a57`) are `Verified (HW)` on `FW 0.4.40` and confirmed unchanged in `FW 0.4.43`:
+All 10 opcodes handled by `PLAYBACK`:
 
-| Operation | Write (`2a57`) | Notification (`2a57`) | Notes |
+| Operation | Write | Notification | Notes |
 | :--- | :--- | :--- | :--- |
-| Select track / direct tone | `C0 <name:ascii>` | `EC C0 [<sha256:bytes[32]>]` | Returns 34 bytes (`EC C0` + raw SHA-256) for MIDI tracks, or 2 bytes (`EC C0`) for direct waveform names (`testSin<Hz>`, `testRamp<inc>`, `hightone.wav`, `lowtone.wav` — see [midi-and-audio.md](midi-and-audio.md#4-direct-waveform-modes-no-midi-upload-required)). Errors: `F7 C0` (invalid MIDI), `F9 C0` (not found), `FB` (low battery). |
-| Start / resume playback | `C1` | `EC C1` | Starts from position `0` (or resumes from paused). Trailing offset bytes (used by legacy V2.x) are accepted but ignored. |
-| Pause | `C2` | `EC C2` | Pauses playback and holds `position_ms`. |
-| Stop | `C4` | `EC C4` | Stops playback and resets `position_ms` to `0`. |
-| Resume | `C5` | `EC C5` | Resumes from paused state. |
-| Set intensity | `C9 <level:u8>` | `EC C9` | App range: `0..95`. Applies live during playback and persists in NVS. |
-| Get intensity | `CA` | `E9 CA <level:u8>` | Example: `E9 CA 14` (`20`). *(Not called by official app.)* |
-| Set RGB LED | `CB <r:u8> <g:u8> <b:u8> <mode:u8>` | `EC CB` | Controls the onboard WS2812/SK6812 LED (`mode`: `0` = off, `1` = solid, `>1` = blink). *(Not called by official app.)* |
-| Get RGB LED | `CC` | `EB CC <r:u8> <g:u8> <b:u8> <mode:u8>` | Example: `EB CC 00 28 28 01` (default idle dim cyan). *(Not called by official app.)* |
-| Loop playback (`playforever`) | `CD` | `EC CD` | Loops the loaded MIDI track indefinitely until `C4` stop. *(Not called by official app.)* |
+| Select track or tone | `C0 <name:ascii>` | `EC C0 [<sha256:bytes[32]>]` | 34 bytes for MIDI tracks; 2 bytes for direct waveforms |
+| Start or resume | `C1` | `EC C1` | Starts at 0 ms, or resumes if paused; extra bytes ignored |
+| Pause | `C2` | `EC C2` | Pauses playback and holds position |
+| Stop | `C4` | `EC C4` | Stops playback and resets position to 0 ms |
+| Resume | `C5` | `EC C5` | Resumes from paused state |
+| Set intensity | `C9 <level:u8>` | `EC C9` | App range 0–95; applies live and persists in NVS |
+| Get intensity | `CA` | `E9 CA <level:u8>` | Example: `E9 CA 14` (20) |
+| Set RGB LED | `CB <r> <g> <b> <mode>` | `EC CB` | Mode `0` is off, `1` is solid, `>1` blinks |
+| Get RGB LED | `CC` | `EB CC <r> <g> <b> <mode>` | Default idle cyan: `EB CC 00 28 28 01` |
+| Loop playback | `CD` | `EC CD` | Loops the loaded MIDI track until `C4` |
 
-> [!WARNING]
-> **Disconnect footgun (`FW 0.4.40`):** Never send `C1` (Start) if `C0` (Select) failed with `F7 C0` (`ERR_MIDI_READ`)—starting playback with no valid loaded track causes the device to disconnect.
+The official Android app never calls `CA`, `CB`, `CC`, or `CD`, though all four work on stock firmware.
 
-#### Live Playback Status (`READ 2a57`) — `Verified (HW)`
+Important details for `C0` and `C1`:
+- `C0` returns `F7 C0` if the MIDI file fails parsing, `F9 C0` if the file does not exist, or `FB` if the battery is too low.
+- Do not send `C1` after a failed `C0` (`F7 C0`). On firmware 0.4.40, starting playback with no valid loaded track causes the device to disconnect.
+- `C0` also accepts four special direct waveform names (`testSin<Hz>`, `testRamp<inc>`, `hightone.wav`, and `lowtone.wav`) that drive the transducer without a MIDI file. See [midi-and-audio.md](midi-and-audio.md#direct-waveform-modes).
 
-Returns `<state:u8> <position_ms:u32 LE> <loaded_track:ascii0>`:
+#### Live playback status (`READ 2a57`)
 
-| `state` | Meaning | Example (`READ 2a57`) |
-| :---: | :--- | :--- |
-| `0x01` | Loaded / Stopped | `01 00000000 626573656E733130 00` (`0 ms`, `"besens10"`) |
-| `0x02` | Playing | `02 CF070000 626573656E733130 00` (`1999 ms`, `"besens10"`) |
-| `0x03` | Paused | `03 CF070000 626573656E733130 00` (`1999 ms`, `"besens10"`) |
+Reading `2a57` returns `<state:u8> <position_ms:u32 LE> <loaded_track:ascii0>`:
 
-- `position_ms` advances in **real-time milliseconds** (tempo-independent) at MIDI event / synthesis buffer boundaries and resets to `0` on `C4`.
-- During direct waveform playback (e.g. `testSin40`), `state` is `0x02` and `position_ms` advances normally while `<loaded_track>` retains the previously loaded MIDI track name.
+| State | Meaning | Example |
+| :--- | :--- | :--- |
+| `01` | Loaded / stopped | `01 00000000 626573656E733130 00` (0 ms, `besens10`) |
+| `02` | Playing | `02 CF070000 626573656E733130 00` (1999 ms, `besens10`) |
+| `03` | Paused | `03 CF070000 626573656E733130 00` (1999 ms, `besens10`) |
 
-### 5.5 File Transfer & Track Management (`2a58`, `2a59`)
+`position_ms` advances in real-time milliseconds (independent of MIDI tempo) at event or buffer boundaries and resets to 0 on `C4`. During direct waveform playback such as `testSin40`, `state` is `02` and `position_ms` advances normally, while `loaded_track` retains the previously loaded MIDI track name.
 
-`Verified (HW)`
+### File transfer and track management (`2a58` and `2a59`)
 
-#### Filename & Capacity Rules
-- **Characters & length:** Case-preserving ASCII; lengths up to at least 40 characters plus `_` and `-` work for upload, listing, playback, and deletion.
-- **Avoid `.` (dots) in track names:** `test.d1` uploads and plays (`EC C0`), **but is omitted from `LIST_TRACKS` (`0xC7`)** because the firmware checks the substring from the first `.` for `.mid`—leaving an invisible file on flash until deleted explicitly by name via `0xB5`.
-- **Track count:** No free-space query exists in the BLE protocol. The official app enforces a client-side cap of **50 tracks** (`~1.6–12 KB` per `.mid`) and evicts older tracks.
+Filename and capacity rules:
+- Track names are case-preserving ASCII. Lengths up to at least 40 characters along with `_` and `-` work for upload, listing, playback, and deletion.
+- Avoid `.` (dots) in track names. A name such as `test.d1` uploads and plays (`EC C0`), but `ListTracks` (`C7`) omits it because the firmware checks the substring starting at the first dot for `.mid`. That leaves an unlisted track on flash until it is deleted by exact name with `B5`.
+- The BLE protocol has no free-space query. The official app enforces a client-side limit of 50 tracks (typical MIDI files are 1.6–12 KB) and deletes older tracks once that cap is reached.
 
-#### Upload Flow (Quarantined Commit)
-1. **Reset state:** `2a58` WRITE `B6` → `EC B6`.
-2. **Set filename:** `2a58` WRITE `B2 <name:ascii>` → `EC B2`.
-3. **Set version:** `2a58` WRITE `B3 <version:u16 LE>` (e.g. `B3 01 00`) → `EC B3`.
-4. **Start transfer:** `2a58` WRITE `B0` → `EC B0` *(creates version sidecar and quarantined `.qrn` file)*.
-5. **Stream MIDI data:** Split raw `.mid` bytes into **256-byte chunks** (final chunk may be `< 256` B). For each chunk:
-   - `2a59` WRITE `<chunk>` → wait for notification `EC <chunk[0]>` (e.g. `EC 4D` for `'M'` of `MThd`).
-   - Wait ~40 ms before the next chunk.
-6. **Verify SHA-256:** `2a58` WRITE `B7` → `EF B7 <digest:bytes[32]>`. Confirm match with `SHA-256(midi_bytes)`.
-7. **Commit transfer:** `2a58` WRITE `B6` → `EC B6` *(renames `.qrn` → `.mid`; unfinalized `.qrn` files are purged on next boot)*.
+Uploading a track:
+1. Reset the transfer state by writing `B6` to `2a58` and waiting for `EC B6`.
+2. Set the filename by writing `B2 <name:ascii>` to `2a58` and waiting for `EC B2`.
+3. Set the version by writing `B3 <version:u16 LE>` to `2a58` (for example `B3 01 00`) and waiting for `EC B3`.
+4. Start the transfer by writing `B0` to `2a58` and waiting for `EC B0`. Internally, the firmware writes the version sidecar and opens a quarantined `.qrn` file.
+5. Split the raw `.mid` file into 256-byte chunks (the final chunk may be shorter). Write each chunk to `2a59`, wait for notification `EC <chunk[0]>` (for example `EC 4D` for `M` of `MThd`), and pause about 40 ms before the next chunk.
+6. Verify integrity by writing `B7` to `2a58` and checking that `EF B7 <digest:bytes[32]>` matches `SHA-256(midi_bytes)`.
+7. Commit the upload by writing `B6` to `2a58` and waiting for `EC B6`. Internally, this renames `.qrn` to `.mid`. Unfinalized `.qrn` files are purged on the next boot.
 
-#### Query Track Version
-1. `2a58` WRITE `B2 <name:ascii>` → `EC B2`.
-2. `2a58` WRITE `B4` → `E0 B4 <version:u16 LE>`.
+Querying a track's stored version:
+1. Write `B2 <name:ascii>` to `2a58` and wait for `EC B2`.
+2. Write `B4` to `2a58` and wait for `E0 B4 <version:u16 LE>`.
 
-#### Delete Track
-1. **Unload first on `FW < 0.4.43`:** Check `READ 2a57`; if `<name>` is currently loaded, select another track via `2a57` WRITE `C0 <other>` first, otherwise deletion can fail. (`FW >= 0.4.43` stops and clears playback automatically before deleting.)
-2. `2a58` WRITE `B5 <name:ascii>` → `EC B5`.
+Deleting a track:
+1. On firmware earlier than 0.4.43, read `2a57` first. If the target track is currently loaded, select another track with `C0` on `2a57` before deleting, or deletion can fail. Firmware 0.4.43 stops and unloads playback automatically before deleting.
+2. Write `B5 <name:ascii>` to `2a58` and wait for `EC B5`.
 
-### 5.6 Unsupported / Unused Opcodes
+### Unsupported opcodes
 
-- `0xC6` (`GET_TRACK_STATUS` on `2a57`, replaced by `READ 2a57`), `0xC8` (`LIST_INSTRUMENTS`), and `0xF0` (`GET_DROPS`) return `FF <opcode>` (`Verified (HW)`).
+`C6` (`GET_TRACK_STATUS`, replaced by `READ 2a57`), `C8` (`LIST_INSTRUMENTS`), and `F0` (`GET_DROPS`) return `FF <opcode>`.
 
----
-
-## 6. Typical Session Sequence
+## Typical session sequence
 
 ```mermaid
 sequenceDiagram
@@ -183,7 +167,7 @@ sequenceDiagram
     Host->>Sensate: 2a5b READ (loop until trailing 0x00)
     Sensate-->>Host: EC ["besens10", ...] 00
 
-    Note over Host,Sensate: Optional: Upload custom Type-1 .mid via 2a58/2a59, or select "testSin40"
+    Note over Host,Sensate: Optional: upload custom Type-1 .mid via 2a58/2a59, or select "testSin40"
 
     Host->>Sensate: 2a57 WRITE C9 14 (intensity = 20)
     Sensate-->>Host: 2a57 NOTIFY EC C9
