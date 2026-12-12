@@ -121,6 +121,20 @@ Reading `2a57` returns `<state:u8> <position_ms:u32 LE> <loaded_track:ascii0>`:
 
 `position_ms` advances in real-time milliseconds (independent of MIDI tempo) at event or buffer boundaries and resets to 0 on `C4`. During direct waveform playback such as `testSin40`, `state` is `02` and `position_ms` advances normally, while `loaded_track` retains the previously loaded MIDI track name.
 
+```mermaid
+stateDiagram-v2
+    direction LR
+    Stopped: Stopped (01)
+    Playing: Playing (02)
+    Paused: Paused (03)
+
+    Stopped --> Playing: C1 / CD
+    Playing --> Paused: C2
+    Paused --> Playing: C1 / C5
+    Playing --> Stopped: C4 or track end
+    Paused --> Stopped: C4
+```
+
 ### File transfer and track management (`2a58` and `2a59`)
 
 Filename and capacity rules:
@@ -156,25 +170,15 @@ sequenceDiagram
     participant Host
     participant Sensate
 
-    Host->>Sensate: Connect GATT (no bond) + Request MTU 512
-    Host->>Sensate: Subscribe notifications on 2a55..2a5b
-    Host->>Sensate: 2a55 WRITE D2 (HW) / D1 (FW)
-    Sensate-->>Host: 2a55 NOTIFY EC E3 "2.9.10" / EC E2 "0.4.40"
-    Host->>Sensate: 2a5a WRITE A2 (Battery)
-    Sensate-->>Host: 2a5a NOTIFY ED A2 <pct> <usb> <mV LE>
-    Host->>Sensate: 2a5b WRITE C7 (List Tracks)
-    Sensate-->>Host: 2a5b NOTIFY EC C7
-    Host->>Sensate: 2a5b READ (loop until trailing 0x00)
-    Sensate-->>Host: EC ["besens10", ...] 00
-
-    Note over Host,Sensate: Optional: upload custom Type-1 .mid via 2a58/2a59, or select "testSin40"
-
-    Host->>Sensate: 2a57 WRITE C9 14 (intensity = 20)
+    Host->>Sensate: Connect (no bond), MTU 512, subscribe
+    Host->>Sensate: 2a5b WRITE C7 (list tracks)
+    Sensate-->>Host: 2a5b NOTIFY EC C7, READ -> JSON array
+    Host->>Sensate: 2a57 WRITE C9 14 (intensity 20)
     Sensate-->>Host: 2a57 NOTIFY EC C9
     Host->>Sensate: 2a57 WRITE C0 "besens10"
-    Sensate-->>Host: 2a57 NOTIFY EC C0 <32B SHA-256>
-    Host->>Sensate: 2a57 WRITE C1 (Play) or CD (Loop)
-    Sensate-->>Host: 2a57 NOTIFY EC C1 / EC CD
-    Host->>Sensate: 2a57 WRITE C4 (Stop)
+    Sensate-->>Host: 2a57 NOTIFY EC C0 + 32B SHA-256
+    Host->>Sensate: 2a57 WRITE C1 (play)
+    Sensate-->>Host: 2a57 NOTIFY EC C1
+    Host->>Sensate: 2a57 WRITE C4 (stop)
     Sensate-->>Host: 2a57 NOTIFY EC C4
 ```
