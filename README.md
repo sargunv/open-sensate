@@ -45,6 +45,6 @@ NOTIFY 2a57  EC C4
 ## Contents
 
 - [V2.9 BLE protocol](docs/ble-protocol.md): discovery, GATT characteristics, response framing, commands for `2a55`–`2a5b`, live playback status, and MIDI upload and deletion.
-- [MIDI format and audio engine](docs/midi-and-audio.md): Standard MIDI File Type 1 rules, supported events, the nine onboard voices, direct waveform modes, and the 8 kHz WAV sample engine.
+- [MIDI format and audio engine](docs/midi-and-audio.md): Standard MIDI File Type 1 rules, supported events, onboard voices, track composition and audio pairing, direct waveform modes, and the 8 kHz WAV sample engine.
 - [Firmware, hardware, and OTA](docs/firmware-and-hardware.md): ESP32-S3 architecture, Secure Boot v2, firmware version history for 0.4.31–0.4.43, GPIO pinout, external flash layout, and Firebase/BLE updates.
 - [Legacy protocol for V1, V2.3, and V2.4](docs/legacy-protocol.md): static-only notes for the older nRF52 and STM32 stream protocol and V2.4 MIDI format.
