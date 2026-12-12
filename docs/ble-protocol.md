@@ -16,7 +16,7 @@ Sensate uses [Bluetooth Low Energy](https://en.wikipedia.org/wiki/Bluetooth_Low_
 
 - **Advertising name:** Firmware 0.4.41 and earlier advertises as `BioSelf XXXX`, where `XXXX` is the last two bytes of the Bluetooth MAC address in uppercase hex. Starting in firmware 0.4.42, the prefix changed to `Sensate XXXX`. If the MAC cannot be read, the firmware falls back to `BioSelf` or `Sensate`, and bootloader-mode or legacy units may advertise `ARC BOOT`. Scan by local name rather than service UUID, since the service UUID is not always present in the advertisement.
 - **No pairing:** Connect directly over GATT. Pairing through OS Bluetooth settings interferes with GATT access.
-- **Packet size and [MTU](https://en.wikipedia.org/wiki/Maximum_transmission_unit):** Request an MTU of 512 bytes. macOS CoreBluetooth negotiates this automatically, while Android clients must call `requestMtu(512)`. A 512-byte MTU is required for 256-byte MIDI upload chunks.
+- **Packet size and [MTU](https://en.wikipedia.org/wiki/Maximum_transmission_unit):** Negotiate an MTU of 512 bytes, which is required for 256-byte MIDI upload chunks.
 - **Notifications:** Enable notifications on all notifiable characteristics in service `1813` by writing `01 00` to each characteristic's `0x2902` Client Characteristic Configuration Descriptor before sending commands.
 - **Pacing:** Wait for each command's notification reply and pause roughly 40 ms before sending the next write, or 20 ms between OTA chunks.
 - **Auto-sleep:** The device enters deep sleep after a few minutes of BLE inactivity. Starting in firmware 0.4.42, the firmware extends the idle timeout up to 2.5x default during active sessions. Hold the power button to wake it.

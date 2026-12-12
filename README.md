@@ -1,6 +1,6 @@
 # Sensate BLE Protocol and Firmware
 
-Unofficial technical documentation for the Sensate tactile relaxation device, derived from live Bluetooth probing and static analysis of the Android companion app and firmware images.
+Unofficial technical documentation for the Sensate tactile relaxation device, derived from live Bluetooth probing on hardware 2.9.10 with firmware 0.4.40 and static analysis of firmware 0.4.31–0.4.43 and Android app `com.bioself.sensatepebble` v1.9.9.4.
 
 ## How Sensate works
 
@@ -12,7 +12,7 @@ Vibration tracks are stored on the device's flash filesystem as [Standard MIDI F
 
 ## Hardware generations
 
-- **V2.9** covers hardware 2.9.x and firmware 0.4.x. It uses a single [ESP32-S3](https://www.espressif.com/en/products/socs/esp32-s3) with external Quad-SPI flash and exposes custom GATT service `1813` with characteristics `2a55` through `2a5b`. These docs focus on V2.9, verified live on hardware 2.9.10 with firmware 0.4.40 and checked statically through firmware 0.4.43.
+- **V2.9** covers hardware 2.9.x and firmware 0.4.x. It uses a single [ESP32-S3](https://www.espressif.com/en/products/socs/esp32-s3) with external Quad-SPI flash and exposes custom GATT service `1813` with characteristics `2a55` through `2a5b`. These docs focus on V2.9.
 - **V1, V2.3, and V2.4** used an older dual-microcontroller design pairing a Nordic nRF52 for Bluetooth with an STM32 for audio, multiplexing commands over two stream characteristics, `fff1` and `fff2`. Those revisions are documented separately in [docs/legacy-protocol.md](docs/legacy-protocol.md) from static analysis only.
 
 ## V2.9 quickstart
@@ -48,11 +48,3 @@ NOTIFY 2a57  EC C4
 - [MIDI format and audio engine](docs/midi-and-audio.md): Standard MIDI File Type 1 rules, supported events, the nine onboard voices, direct waveform modes, and the 8 kHz WAV sample engine.
 - [Firmware, hardware, and OTA](docs/firmware-and-hardware.md): ESP32-S3 architecture, Secure Boot v2, firmware version history for 0.4.31–0.4.43, GPIO pinout, external flash layout, and Firebase/BLE updates.
 - [Legacy protocol for V1, V2.3, and V2.4](docs/legacy-protocol.md): static-only notes for the older nRF52 and STM32 stream protocol and V2.4 MIDI format.
-
-## Evidence levels
-
-Where a distinction matters, the docs note how a behavior was established:
-
-- Verified on hardware means tested live over BLE against Sensate V2.9 hardware 2.9.10 running firmware 0.4.40.
-- From firmware means confirmed by static inspection of V2.9 firmware binaries 0.4.31–0.4.43 or legacy firmware images.
-- From Android app means derived from static inspection of `com.bioself.sensatepebble` v1.9.9.4 and not tested on hardware.
