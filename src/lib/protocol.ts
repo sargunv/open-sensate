@@ -475,6 +475,48 @@ export function isFirmwareAtLeast(
 }
 
 /** Explains a non-OK status byte in words a person can act on. */
+/** The reply type byte of each info query on `2a55`, which isn't its opcode. */
+const INFO_REPLY_TYPE: Readonly<Record<number, number>> = {
+  [OPCODE.getFirmwareVersion]: 0xe2,
+  [OPCODE.getHardwareVersion]: 0xe3,
+  [OPCODE.getSerialId]: 0xee,
+};
+
+/**
+ * Whether a notification on `key` answers the command `payload` written to
+ * it. A reply starts with a status byte (E0 and up) and echoes the opcode;
+ * errors (F0 and up) don't always echo it. Some browsers also deliver a
+ * characteristic's stale value as a notification, which this rejects.
+ */
+export function isReplyTo(
+  key: CharacteristicKey,
+  payload: Uint8Array,
+  reply: Uint8Array,
+): boolean {
+  const status = reply[0];
+  if (status === undefined || status < 0xe0) {
+    // OTA init's acknowledgement is only documented as ending with D5.
+    return (
+      key === "otaControl" &&
+      payload[0] === OPCODE.otaInit &&
+      reply[reply.length - 1] === OPCODE.otaInit
+    );
+  }
+  if (status >= 0xf0) return true;
+  const opcode = payload[0];
+  if (opcode === undefined) return false;
+  switch (key) {
+    case "otaData":
+      return true;
+    case "otaControl": {
+      const type = INFO_REPLY_TYPE[opcode];
+      return type === undefined || reply[1] === type;
+    }
+    default:
+      return reply[1] === opcode;
+  }
+}
+
 export function describeBleErrorCode(code: number): string {
   switch (code) {
     case STATUS_CODE.midiReadError:

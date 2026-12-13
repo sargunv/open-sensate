@@ -14,6 +14,7 @@ import {
   encodeOtaInit,
   encodeU16LECommand,
   isFirmwareAtLeast,
+  isReplyTo,
   MAX_INTENSITY,
   MIDI_CHUNK_SIZE,
   OPCODE,
@@ -124,6 +125,7 @@ export class SensateBleClient implements SensateTransport {
   private waiters = new Map<
     CharacteristicKey,
     {
+      accepts: (bytes: Uint8Array) => boolean;
       resolve: (bytes: Uint8Array) => void;
       reject: (err: Error) => void;
       timer: ReturnType<typeof setTimeout>;
@@ -176,18 +178,18 @@ export class SensateBleClient implements SensateTransport {
       dv.byteOffset,
       dv.byteLength,
     ).slice();
+    const list = this.waiters.get(key) ?? [];
+    const idx = list.findIndex((waiter) => waiter.accepts(bytes));
     this.onLog({
       direction: "rx",
       char: CHAR_SHORT_NAME[key],
       hex: toHex(bytes),
+      ...(idx < 0 && list.length > 0 ? { note: "ignored" } : {}),
     });
-    const list = this.waiters.get(key);
-    if (list && list.length > 0) {
-      const waiter = list.shift();
-      if (waiter) {
-        clearTimeout(waiter.timer);
-        waiter.resolve(bytes);
-      }
+    const [waiter] = idx >= 0 ? list.splice(idx, 1) : [];
+    if (waiter) {
+      clearTimeout(waiter.timer);
+      waiter.resolve(bytes);
     }
   }
 
@@ -201,6 +203,7 @@ export class SensateBleClient implements SensateTransport {
     const waitPromise = new Promise<Uint8Array>((resolve, reject) => {
       const list = this.waiters.get(key) ?? [];
       const entry = {
+        accepts: (bytes: Uint8Array) => isReplyTo(key, payload, bytes),
         resolve,
         reject,
         timer: setTimeout(() => {

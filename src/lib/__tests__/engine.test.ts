@@ -6,6 +6,7 @@ import {
   encodeOtaInit,
   inspectFirmwareImage,
   isFirmwareAtLeast,
+  isReplyTo,
   OPCODE,
   parseBatteryTelemetry,
   parseLedState,
@@ -195,5 +196,63 @@ describe("MIDI writer/validator and 24-triad tactile generator", () => {
     });
     expect(generated.pitchModeUsed).toBe("atonal-fallback");
     expect(generated.resolvedPitchName).toBe("C");
+  });
+});
+
+describe("isReplyTo", () => {
+  const bytes = (...b: number[]) => new Uint8Array(b);
+
+  it("accepts an acknowledgement that echoes the opcode", () => {
+    expect(isReplyTo("playback", bytes(0xc1), bytes(0xec, 0xc1))).toBe(true);
+    expect(isReplyTo("playback", bytes(0xca), bytes(0xe9, 0xca, 40))).toBe(
+      true,
+    );
+  });
+
+  it("rejects a stale value delivered as a notification", () => {
+    expect(isReplyTo("otaControl", bytes(0xd2), bytes(0, 0, 0, 0, 0))).toBe(
+      false,
+    );
+    expect(isReplyTo("playback", bytes(0xc1), bytes(1, 0, 0, 0, 0))).toBe(
+      false,
+    );
+  });
+
+  it("rejects the reply to a different command", () => {
+    expect(isReplyTo("playback", bytes(0xc2), bytes(0xec, 0xc1))).toBe(false);
+    expect(
+      isReplyTo("otaControl", bytes(0xd1), bytes(0xec, 0xe3, 0x32, 0x2e)),
+    ).toBe(false);
+  });
+
+  it("matches info queries by their reply type", () => {
+    expect(
+      isReplyTo("otaControl", bytes(0xd2), bytes(0xec, 0xe3, 0x32, 0x2e)),
+    ).toBe(true);
+    expect(isReplyTo("otaControl", bytes(0xd1), bytes(0xec, 0xe2, 0x30))).toBe(
+      true,
+    );
+    expect(isReplyTo("otaControl", bytes(0xda), bytes(0xec, 0xee, 0x61))).toBe(
+      true,
+    );
+  });
+
+  it("accepts errors whatever they echo", () => {
+    expect(isReplyTo("playback", bytes(0xc1), bytes(0xfb))).toBe(true);
+    expect(isReplyTo("playback", bytes(0xc0, 0x61), bytes(0xf9, 0xc0))).toBe(
+      true,
+    );
+  });
+
+  it("matches upload chunks by their first byte", () => {
+    expect(isReplyTo("fileData", bytes(0x4d, 0x54), bytes(0xec, 0x4d))).toBe(
+      true,
+    );
+  });
+
+  it("accepts the OTA init acknowledgement by its last byte", () => {
+    expect(isReplyTo("otaControl", bytes(0xd5, 1, 2), bytes(0, 0xd5))).toBe(
+      true,
+    );
   });
 });
