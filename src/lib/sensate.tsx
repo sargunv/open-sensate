@@ -503,6 +503,49 @@ export function SensateProvider({ children }: { children: ReactNode }) {
     return () => clearInterval(timer);
   }, [nowPlaying?.audio, phase, status, stopAudio]);
 
+  // Show the session on the lock screen and in the system media controls,
+  // where play and pause control the Sensate as well as the soundscape.
+  useEffect(() => {
+    if (!("mediaSession" in navigator)) return;
+    const session = navigator.mediaSession;
+    session.metadata = nowPlaying
+      ? new MediaMetadata({ title: nowPlaying.title, artist: "Sensate" })
+      : null;
+    session.playbackState =
+      phase === "playing" ? "playing" : phase === "paused" ? "paused" : "none";
+  }, [nowPlaying, phase]);
+
+  useEffect(() => {
+    if (!("mediaSession" in navigator)) return;
+    const session = navigator.mediaSession;
+    const handlers: [MediaSessionAction, MediaSessionActionHandler][] = [
+      [
+        "play",
+        () => {
+          if (phase === "paused") void resume();
+          else if (phase === "ended" && nowPlaying)
+            void start(nowPlaying, nowPlaying.loop);
+        },
+      ],
+      ["pause", () => void pause()],
+      ["stop", () => void stop()],
+    ];
+    const setHandler = (
+      action: MediaSessionAction,
+      handler: MediaSessionActionHandler | null,
+    ) => {
+      try {
+        session.setActionHandler(action, handler);
+      } catch {
+        // The browser doesn't support this action.
+      }
+    };
+    for (const [action, handler] of handlers) setHandler(action, handler);
+    return () => {
+      for (const [action] of handlers) setHandler(action, null);
+    };
+  }, [nowPlaying, pause, phase, resume, start, stop]);
+
   useEffect(() => {
     if (status !== "connected") return;
     const timer = setInterval(() => {
