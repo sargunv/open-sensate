@@ -61,11 +61,18 @@ class PlaybackService : Service(), Audio {
         scope.launch {
             var foreground = false
             player.state
-                .map { Triple(it.playing, it.phase, it.transfer != null) }
+                .map {
+                    Triple(
+                        it.playing,
+                        it.phase,
+                        it.starting?.title
+                            ?: if (it.transfer != null) "Transferring to Sensate" else null,
+                    )
+                }
                 .distinctUntilChanged()
-                .collect { (track, phase, sending) ->
+                .collect { (track, phase, pendingTitle) ->
                     session.isActive = track != null
-                    if (track == null && !sending) {
+                    if (track == null && pendingTitle == null) {
                         if (foreground) {
                             stopForeground(STOP_FOREGROUND_REMOVE)
                             stopSelf()
@@ -73,7 +80,7 @@ class PlaybackService : Service(), Audio {
                         }
                         return@collect
                     }
-                    val title = track?.title ?: "Transferring to Sensate"
+                    val title = track?.title ?: pendingTitle
                     val state =
                         if (phase == Phase.Playing) PlaybackState.STATE_PLAYING
                         else PlaybackState.STATE_PAUSED

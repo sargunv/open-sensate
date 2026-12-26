@@ -1,5 +1,6 @@
 package sensate
 
+import com.juul.kable.PeripheralBuilder
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.sync.Mutex
@@ -29,6 +30,7 @@ data class Session(
     val intensity: Int = 30,
     val light: Light = Light(),
     val playing: Track? = null,
+    val starting: Track? = null,
     val phase: Phase = Phase.Stopped,
     val position: Long = 0,
     val loop: Boolean = false,
@@ -77,10 +79,10 @@ class Sensate(private val scope: CoroutineScope, val catalog: Catalog, private v
     private val mutex = Mutex()
     private val selected = MutableSharedFlow<Nearby>()
 
-    fun scan() = connect {
+    internal fun scan(configure: PeripheralBuilder.() -> Unit) = connect {
         coroutineScope {
             val discovery = launch {
-                nearby().collect { device ->
+                nearby(configure).collect { device ->
                     if (current.choices.none { it.name == device.name }) {
                         current = current.copy(choices = current.choices + device)
                     }
@@ -190,7 +192,8 @@ class Sensate(private val scope: CoroutineScope, val catalog: Catalog, private v
 
     private fun follow(status: Playback) {
         if (status.phase == Phase.Stopped) return ended()
-        if (status.track != current.playing?.trackName) {
+        // Direct waveforms leave the previous MIDI filename in the status register.
+        if (current.playing?.direct != true && status.track != current.playing?.trackName) {
             audio.clear()
             current = current.copy(playing = track(status.track))
         }
@@ -209,15 +212,19 @@ class Sensate(private val scope: CoroutineScope, val catalog: Catalog, private v
         }
     }
 
-    private fun perform(label: String, action: suspend Protocol.() -> Unit) {
+    private fun perform(
+        label: String,
+        starting: Track? = null,
+        action: suspend Protocol.() -> Unit,
+    ) {
         val client = protocol ?: return notify("Connect your Sensate first.")
         if (current.busy != null) return
-        current = current.copy(busy = label, notice = null)
+        current = current.copy(busy = label, notice = null, starting = starting)
         commands?.launch {
             try {
                 safely { mutex.withLock { client.action() } }
             } finally {
-                current = current.copy(busy = null, transfer = null)
+                current = current.copy(busy = null, transfer = null, starting = null)
             }
         }
     }
@@ -250,7 +257,7 @@ class Sensate(private val scope: CoroutineScope, val catalog: Catalog, private v
     }
 
     fun play(track: Track) =
-        perform("Starting") {
+        perform("Starting", track) {
             unload()
             begin(track)
         }
@@ -368,8 +375,11 @@ class Sensate(private val scope: CoroutineScope, val catalog: Catalog, private v
                 val names = tracks()
                 current = current.copy(tracks = names)
                 if (source != null) audio.pair(name, source)
-                current = current.copy(transfer = null)
-                if (playAfter) begin(track(name)) else notify("$name is ready to play.")
+                if (playAfter) {
+                    val next = track(name)
+                    current = current.copy(transfer = null, starting = next)
+                    begin(next)
+                } else notify("$name is ready to play.")
             }
         }
     }

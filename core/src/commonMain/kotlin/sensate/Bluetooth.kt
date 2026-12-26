@@ -17,12 +17,12 @@ class Nearby internal constructor(val name: String, internal val open: () -> Lin
 class Link
 internal constructor(internal val peripheral: Peripheral, internal val browser: Boolean = false)
 
-fun nearby(): Flow<Nearby> = Scanner {
+internal fun nearby(configure: PeripheralBuilder.() -> Unit): Flow<Nearby> = Scanner {
     filters { sensateNames() }
 }
     .advertisements
     .map { ad ->
-        Nearby(ad.name ?: "Sensate") { Link(Peripheral(ad)) }
+        Nearby(ad.name ?: "Sensate") { Link(Peripheral(ad, configure)) }
     }
     .distinctUntilChangedBy { it.name }
 

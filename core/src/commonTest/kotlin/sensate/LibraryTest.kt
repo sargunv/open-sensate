@@ -23,6 +23,12 @@ class LibraryTest {
     }
 
     @Test
+    fun onlyDirectTonesIgnoreTheLoadedMidiName() {
+        Tone.entries.forEach { assertTrue(it.track(40).direct) }
+        assertFalse(Track("rain").direct)
+    }
+
+    @Test
     fun fileNamesRemainVisibleToFirmware() {
         assertEquals("my_track", trackName("my..track.mid"))
         assertEquals("custom_track", trackName("🎵"))

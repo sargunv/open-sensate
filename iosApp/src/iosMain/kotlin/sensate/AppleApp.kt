@@ -16,7 +16,13 @@ interface AppleHost {
 
     fun choose(kind: String, track: String?)
 
-    fun prepare(name: String, title: String, url: String?, repeating: Boolean)
+    fun prepare(
+        name: String,
+        title: String,
+        url: String?,
+        repeating: Boolean,
+        ready: (String?) -> Unit,
+    )
 
     fun play()
 
@@ -30,8 +36,14 @@ interface AppleHost {
 }
 
 private class AppleAudio(val host: AppleHost) : Audio {
-    override suspend fun prepare(track: Track, loop: Boolean) =
-        host.prepare(track.trackName, track.title, track.audioUrl, loop)
+    override suspend fun prepare(track: Track, loop: Boolean) {
+        val prepared = CompletableDeferred<Unit>()
+        host.prepare(track.trackName, track.title, track.audioUrl, loop) { error ->
+            if (error == null) prepared.complete(Unit)
+            else prepared.completeExceptionally(IllegalStateException(error))
+        }
+        withTimeoutOrNull(20000) { prepared.await() } ?: error("Timed out loading the soundscape.")
+    }
 
     override fun play() = host.play()
 

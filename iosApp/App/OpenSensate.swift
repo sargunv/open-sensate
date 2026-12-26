@@ -24,6 +24,7 @@ final class Host: NSObject, ObservableObject, @preconcurrency AppleHost {
     private var kind = ""
     private var track: String?
     private var player: AVQueuePlayer?
+    private var readiness: NSKeyValueObservation?
     private var looper: AVPlayerLooper?
     private var title: String?
     private let audio = AVAudioSession.sharedInstance()
@@ -159,15 +160,27 @@ final class Host: NSObject, ObservableObject, @preconcurrency AppleHost {
         } catch { return false }
     }
 
-    func prepare(name: String, title: String, url: String?, repeating: Bool) {
+    func prepare(name: String, title: String, url: String?, repeating: Bool, ready: @escaping (String?) -> Void) {
         self.title = title
         let local = defaults.string(forKey: "pair." + name).map { directory.appending(path: $0) }
-        guard let source = local ?? url.flatMap({ URL(string: $0) }) else { return }
+        guard let source = local ?? url.flatMap({ URL(string: $0) }) else {
+            ready(url == nil ? nil : "Invalid soundscape URL.")
+            return
+        }
         let item = AVPlayerItem(url: source)
         let queue = AVQueuePlayer()
         if repeating { looper = AVPlayerLooper(player: queue, templateItem: item) }
         else { queue.insert(item, after: nil) }
         player = queue
+        // AVPlayerLooper enqueues copies of the template item.
+        readiness = queue.observe(\.currentItem?.status, options: [.initial, .new]) { [weak self] queue, _ in
+            Task { @MainActor in
+                guard let self, self.player === queue, self.readiness != nil,
+                      let item = queue.currentItem, item.status != .unknown else { return }
+                self.readiness = nil
+                ready(item.status == .readyToPlay ? nil : item.error?.localizedDescription ?? "Couldn't load the soundscape.")
+            }
+        }
     }
 
     private func metadata(_ rate: Double) {
@@ -195,6 +208,7 @@ final class Host: NSObject, ObservableObject, @preconcurrency AppleHost {
     func volume(percent: Int32) { player?.volume = Float(percent) / 100 }
 
     func clear() {
+        readiness = nil
         player?.pause()
         player = nil
         looper = nil

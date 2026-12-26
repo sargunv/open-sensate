@@ -11,6 +11,7 @@ data class Track(
     val audioUrl: String? = null,
     val midiUrl: String? = null,
     val midiSizeBytes: Int? = null,
+    @kotlinx.serialization.Transient internal val direct: Boolean = false,
 ) {
     val group
         get() = title.substringBefore(" (").substringBefore(" - ")
@@ -74,9 +75,9 @@ enum class Tone(val label: String) {
 
     fun track(value: Int) =
         when (this) {
-            Sine -> Track("testSin$value", "Sine · $value Hz")
-            Ramp -> Track("testRamp$value", "Ramp · $value")
-            Low -> Track("lowtone.wav", label)
-            High -> Track("hightone.wav", label)
+            Sine -> Track("testSin$value", "Sine · $value Hz", direct = true)
+            Ramp -> Track("testRamp$value", "Ramp · $value", direct = true)
+            Low -> Track("lowtone.wav", label, direct = true)
+            High -> Track("hightone.wav", label, direct = true)
         }
 }
