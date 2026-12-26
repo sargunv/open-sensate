@@ -1,0 +1,36 @@
+name: Check apps
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  android-web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+      - run: mise run catalog
+      - run: mise run check
+      - run:
+          ./gradlew :core:jvmTest :androidApp:assembleDebug
+          :androidApp:lintDebug :web:pages
+      - name: Check Pages artifact
+        run: |
+          test -s dist/index.html
+          test -s dist/catalog.json
+          test -s dist/app.js
+          test -s dist/analysis/analysis.js
+          test -s dist/*.wasm
+          test -s dist/analysis/*.wasm
+
+  ios:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+      - run: mise run catalog
+      - run: mise run ios

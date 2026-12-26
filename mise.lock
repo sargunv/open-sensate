@@ -40,6 +40,23 @@ url = "https://github.com/dprint/dprint/releases/download/0.66.3/dprint-x86_64-p
 url_api = "https://api.github.com/repos/dprint/dprint/releases/assets/851713911"
 provenance = "github-attestations"
 
+[[tools."aqua:facebook/ktfmt"]]
+version = "0.64"
+backend = "aqua:facebook/ktfmt"
+specifiers = ["0.64"]
+
+[tools."aqua:facebook/ktfmt"."platforms.linux-x64"]
+checksum = "sha256:b8fbb814808d8da33f74a7bbacb6d1748cef81c0202a7f829b87139520b51273"
+checksum_source = "mise-versions"
+url = "https://github.com/Kotlin/ktfmt/releases/download/v0.64/ktfmt-0.64-with-dependencies.jar"
+url_api = "https://api.github.com/repos/Kotlin/ktfmt/releases/assets/456171177"
+
+[tools."aqua:facebook/ktfmt"."platforms.macos-arm64"]
+checksum = "sha256:b8fbb814808d8da33f74a7bbacb6d1748cef81c0202a7f829b87139520b51273"
+checksum_source = "mise-versions"
+url = "https://github.com/Kotlin/ktfmt/releases/download/v0.64/ktfmt-0.64-with-dependencies.jar"
+url_api = "https://api.github.com/repos/Kotlin/ktfmt/releases/assets/456171177"
+
 [[tools."aqua:jdx/hk"]]
 version = "2.16.0"
 backend = "aqua:jdx/hk"
@@ -94,14 +111,14 @@ provenance = "github-attestations"
 
 [tools."aqua:jdx/jactionlint"."platforms.linux-x64"]
 checksum = "sha256:4aea8bb6a67b0a08820d6990a9abcede410ceff0b357d51ae6c854840a53fdbb"
-url = "https://github.com/jdx/jactionlint/releases/download/v2.7.1/jactionlint_2.7.1_linux_amd64.tar.gz"
-url_api = "https://api.github.com/repos/jdx/jactionlint/releases/assets/837797694"
+url = "https://github.com/jdx/arbitre/releases/download/v2.7.1/jactionlint_2.7.1_linux_amd64.tar.gz"
+url_api = "https://api.github.com/repos/jdx/arbitre/releases/assets/837797694"
 provenance = "github-attestations"
 
 [tools."aqua:jdx/jactionlint"."platforms.macos-arm64"]
 checksum = "sha256:963e891df3b04f4144ce1add18fcb3e7d54d2b56c9d8f2f4546eaadd29960bd7"
-url = "https://github.com/jdx/jactionlint/releases/download/v2.7.1/jactionlint_2.7.1_darwin_arm64.tar.gz"
-url_api = "https://api.github.com/repos/jdx/jactionlint/releases/assets/837797788"
+url = "https://github.com/jdx/arbitre/releases/download/v2.7.1/jactionlint_2.7.1_darwin_arm64.tar.gz"
+url_api = "https://api.github.com/repos/jdx/arbitre/releases/assets/837797788"
 provenance = "github-attestations"
 
 [tools."aqua:jdx/jactionlint"."platforms.windows-arm64"]
@@ -151,43 +168,29 @@ checksum_source = "mise-versions"
 url = "https://github.com/koalaman/shellcheck/releases/download/v0.12.0/shellcheck-v0.12.0.zip"
 url_api = "https://api.github.com/repos/koalaman/shellcheck/releases/assets/825569174"
 
-[[tools."aqua:pnpm/pnpm"]]
-version = "12.29.0"
-backend = "aqua:pnpm/pnpm"
-specifiers = [
-    "12.29.0",
-    "latest",
-]
+[[tools."aqua:yonaskolb/XcodeGen"]]
+version = "2.49.0"
+backend = "aqua:yonaskolb/XcodeGen"
+specifiers = ["2.49.0"]
 
-[tools."aqua:pnpm/pnpm"."platforms.linux-arm64"]
-checksum = "sha256:62da1af9a1f23233c9871b5501cfc5ba380d985f9e584018871314d7359780e2"
-url = "https://github.com/pnpm/pnpm/releases/download/v12.29.0/pnpm-linux-arm64.tar.gz"
-url_api = "https://api.github.com/repos/pnpm/pnpm/releases/assets/857795066"
-provenance = "github-attestations"
+[tools."aqua:yonaskolb/XcodeGen"."platforms.macos-arm64"]
+checksum = "sha256:ae5598b33a19ad1e23e775d6648f97375c3529c970905f489358a21055b65e53"
+checksum_source = "mise-versions"
+url = "https://github.com/yonaskolb/XcodeGen/releases/download/2.49.0/xcodegen.zip"
+url_api = "https://api.github.com/repos/yonaskolb/XcodeGen/releases/assets/793459189"
 
-[tools."aqua:pnpm/pnpm"."platforms.linux-x64"]
-checksum = "sha256:a53b536f534d100d1b1d7e7409495910bd52b2014a73156ae1dd463db8b61eaf"
-url = "https://github.com/pnpm/pnpm/releases/download/v12.29.0/pnpm-linux-x64.tar.gz"
-url_api = "https://api.github.com/repos/pnpm/pnpm/releases/assets/857795063"
-provenance = "github-attestations"
+[[tools.java]]
+version = "temurin-25.0.5.1+2.0.LTS"
+backend = "core:java"
+specifiers = ["temurin-25.0.5.1+2.0.LTS"]
 
-[tools."aqua:pnpm/pnpm"."platforms.macos-arm64"]
-checksum = "sha256:4718bb2908ac21ceab16abc4d9d075d9ef4c4998982e95b334846f9386381a52"
-url = "https://github.com/pnpm/pnpm/releases/download/v12.29.0/pnpm-darwin-arm64.tar.gz"
-url_api = "https://api.github.com/repos/pnpm/pnpm/releases/assets/857795071"
-provenance = "github-attestations"
+[tools.java."platforms.linux-x64"]
+checksum = "sha256:760f91b22c3efc9bd1b64ff950598231be82928cc807e30691a0e7a2995a62c0"
+url = "https://github.com/adoptium/temurin25-binaries/releases/download/jdk-25.0.5.1%2B2/OpenJDK25U-jdk_x64_linux_hotspot_25.0.5.1_2.tar.gz"
 
-[tools."aqua:pnpm/pnpm"."platforms.windows-arm64"]
-checksum = "sha256:ef9a467d5ef60e5c35cbeb7a940466b5f2f82adb62580d4af88903bb1dfc19fa"
-url = "https://github.com/pnpm/pnpm/releases/download/v12.29.0/pnpm-win32-arm64.zip"
-url_api = "https://api.github.com/repos/pnpm/pnpm/releases/assets/857795064"
-provenance = "github-attestations"
-
-[tools."aqua:pnpm/pnpm"."platforms.windows-x64"]
-checksum = "sha256:0b8b9573e705d006127853a4cc4f8214d549e112600ad07d0ac2041e2a197adb"
-url = "https://github.com/pnpm/pnpm/releases/download/v12.29.0/pnpm-win32-x64.zip"
-url_api = "https://api.github.com/repos/pnpm/pnpm/releases/assets/857795075"
-provenance = "github-attestations"
+[tools.java."platforms.macos-arm64"]
+checksum = "sha256:248353ea41be39d5d2c1c67c7ce0ae4d1668966aacd0c5308464bc1be42f677b"
+url = "https://github.com/adoptium/temurin25-binaries/releases/download/jdk-25.0.5.1%2B2/OpenJDK25U-jdk_aarch64_mac_hotspot_25.0.5.1_2.tar.gz"
 
 [[tools.node]]
 version = "26.15.0"

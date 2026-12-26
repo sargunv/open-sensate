@@ -101,10 +101,37 @@ async function resolveStorageUrl(
   };
 }
 
-async function fetchCollection(
-  collection: string,
-  idToken: string,
-): Promise<FirestoreDocument[]> {
+// Apply the access filter on the server, before any catalog documents arrive.
+async function fetchFreeTracks(idToken: string): Promise<FirestoreDocument[]> {
+  const res = await fetch(
+    `https://firestore.googleapis.com/v1/projects/${PROJECT_ID}/databases/(default)/documents:runQuery`,
+    {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${idToken}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        structuredQuery: {
+          from: [{ collectionId: "tracks" }],
+          where: {
+            fieldFilter: {
+              field: { fieldPath: "access" },
+              op: "EQUAL",
+              value: { stringValue: "free" },
+            },
+          },
+        },
+      }),
+    },
+  );
+  if (!res.ok) throw new Error(`Free catalog query failed: HTTP ${res.status}`);
+  const rows = (await res.json()) as { document?: FirestoreDocument }[];
+  return rows.flatMap(({ document }) => (document ? [document] : []));
+}
+
+async function fetchFirmware(idToken: string): Promise<FirestoreDocument[]> {
+  const collection = "TwoNineFirmwareImage";
   const docs: FirestoreDocument[] = [];
   let pageToken: string | undefined;
   do {
@@ -187,7 +214,7 @@ async function main(): Promise<void> {
   const { idToken } = (await authRes.json()) as { idToken: string };
 
   // 1. Official V2.9 signed firmware releases
-  const fwDocs = await fetchCollection("TwoNineFirmwareImage", idToken);
+  const fwDocs = await fetchFirmware(idToken);
   const firmware = [];
   for (const doc of fwDocs) {
     const data = unwrapDoc(doc);
@@ -210,18 +237,15 @@ async function main(): Promise<void> {
   }
   firmware.sort((a, b) => compareSemverDesc(a.version, b.version));
 
-  // 2. Free sessions ONLY (`access === "free"` on parent doc or session item)
-  const trackDocs = await fetchCollection("tracks", idToken);
+  // 2. Free sessions ONLY (`access === "free"` on parent doc, checked again per item)
+  const trackDocs = await fetchFreeTracks(idToken);
   const freeTracks = [];
   const seenIds = new Set<string>();
 
   for (const doc of trackDocs) {
     const parent = unwrapDoc(doc);
+    if (parent["access"] !== "free") continue;
     const docId = doc.name.split("/").pop() ?? "track";
-    const parentAccess =
-      typeof parent["access"] === "string"
-        ? parent["access"].toLowerCase()
-        : null;
     const parentTitle =
       typeof parent["title"] === "string"
         ? parent["title"]
@@ -236,12 +260,8 @@ async function main(): Promise<void> {
     for (const rawItem of rawSessions) {
       if (!rawItem || typeof rawItem !== "object") continue;
       const item = rawItem as Record<string, unknown>;
-      const itemAccess =
-        typeof item["access"] === "string"
-          ? item["access"].toLowerCase()
-          : parentAccess;
-      // Strict paywall respect: skip anything not explicitly marked free
-      if (itemAccess !== "free") continue;
+      // Only an absent field inherits the free parent's access.
+      if ("access" in item && item["access"] !== "free") continue;
 
       const midiField =
         typeof item["vibe_s2"] === "string" ? item["vibe_s2"] : null;

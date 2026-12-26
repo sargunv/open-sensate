@@ -1,30 +1,33 @@
 # Open Sensate
 
-Unofficial technical documentation and local Web Bluetooth controller for the
-Sensate V2.9 tactile relaxation device.
+Unofficial technical documentation and local Kotlin Multiplatform controller for
+the Sensate V2.9 tactile relaxation device.
 
 ## Project map
 
-- `docs/`: V2.9 BLE protocol, MIDI format, hardware/firmware, legacy protocol,
-  and tactile generation docs.
-- `scripts/`: build-time catalog URL extractor (`fetch-catalog.ts`).
-- `src/lib/`: BLE GATT client, app state and player (`sensate.tsx`), library
-  grouping, Type-1 MIDI writer and validator, tactile generator and its analysis
-  worker, firmware image inspection, and catalog loader.
-- `src/ui/`: Radix UI and Tailwind primitives.
-- `src/components/`: app shell, player transport, pebble drawing, and the track
-  and firmware dialogs.
-- `src/routes/`: TanStack Router pages: Listen, Create, and Device.
+- `docs/` describes the V2.9 BLE protocol, MIDI format, firmware, earlier
+  hardware and tactile generation.
+- `core/` owns the Kable connection, V2.9 protocol and session state, catalog
+  models, MIDI, analysis and generation. Tests use synthetic inputs.
+- `presentation/` shares Compose runtime state and form behavior. Each host
+  renders its own controls.
+- `androidApp/` uses Material 3 Expressive and a bound playback service.
+- `iosApp/` uses ComposeSwiftUI and a Swift host. Edit `project.yml` and
+  regenerate the project with `mise run xcode`.
+- `web/` uses Kilua and Kotlin/Wasm. `analysis/` runs the shared analyzer in a
+  dedicated browser worker.
+- `scripts/fetch-catalog.ts` extracts free catalog and firmware links at build
+  time.
 
 ## Dev tool commands
 
-- `mise run dev`: start the Vite dev server.
-- `mise run catalog`: fetch official free track and firmware download links into
-  `src/generated/catalog.json` (requires `FIREBASE_API_KEY`; writes an empty
-  placeholder when unset).
-- `mise run build`: build the static GitHub Pages SPA into `dist/`.
-- `mise run test`: run unit tests via `vp test run`.
-- `mise run check` / `mise run fix`: run `hk` checks and `dprint` + `vp check`.
+- `mise run catalog` writes the ignored metadata file. Without
+  `FIREBASE_API_KEY` it produces an empty catalog.
+- `mise run dev` builds and serves the static site on localhost.
+- `mise run build` assembles the Pages site into `dist/`.
+- `mise run android` and `mise run ios` build the debug apps.
+- `mise run test` runs common tests on the JVM.
+- `mise run check` and `mise run fix` run hk, ktfmt, dprint and jactionlint.
 
 ## Project invariants
 

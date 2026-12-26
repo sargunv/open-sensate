@@ -7,14 +7,61 @@ static analysis of firmware 0.4.31–0.4.43 and Android app
 
 ## Open Sensate
 
-[Open Sensate](https://code.sargunv.dev/open-sensate/) is an unofficial web app
-built on these docs. It plays Sensate's free sessions, uploads your own tracks,
-turns audio into vibration tracks, and updates firmware over Bluetooth. It needs
-a browser with Web Bluetooth, such as Chrome or Edge on desktop or Android.
+[Open Sensate](https://code.sargunv.dev/open-sensate/) plays free sessions,
+pairs audio with vibration tracks, creates new tracks from local recordings and
+manages V2.9 devices over Bluetooth. It runs on Android, iOS and the web. The
+website needs Web Bluetooth, such as Chrome or Edge on desktop or Android.
 
-To run it locally, install [mise](https://mise.jdx.dev) and run `mise run dev`.
-`mise run catalog` fetches the free sessions and firmware links, and needs
-`FIREBASE_API_KEY` in the environment.
+Turn on the Sensate and choose **Connect**. Try a built-in tone or choose a
+session. If a track is missing, download the linked vibration file and choose it
+in the app. To make your own, open **Create**, pick audio and adjust the
+preview. You can save the MIDI without a Sensate. Audio analysis runs locally.
+
+### Development
+
+Install [mise](https://mise.jdx.dev), then run `mise install` and
+`mise run catalog`. Without `FIREBASE_API_KEY` this creates an empty catalog.
+Tones, local files and generation work without it. With a key, the build queries
+free catalog entries and official firmware metadata. Only links and metadata go
+into the apps. Regenerate the catalog before building to refresh it.
+
+| Task          | Command                           | Requirements                                                                                                |
+| ------------- | --------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| Web           | `mise run dev`                    | Open `http://127.0.0.1:8000` after the build                                                                |
+| GitHub Pages  | `mise run build`                  | Publish the entire `dist/` directory, including `analysis/`                                                 |
+| Android       | `mise run android`                | Android SDK 37 and `ANDROID_HOME`. Install the APK from `androidApp/build/outputs/apk/debug/` on Android 8+ |
+| iOS Simulator | `mise run ios`                    | Apple silicon Mac with Xcode 26.4.1 or compatible                                                           |
+| iPhone        | `mise run xcode`                  | Open `iosApp/OpenSensate.xcodeproj`, choose a signing team and run on iOS 18+                               |
+| Checks        | `mise run check`, `mise run test` | Formatting, workflow lint and common JVM tests                                                              |
+
+Run builds inside the mise environment. The Xcode build phase calls the Gradle
+wrapper and requires a JDK on its path. The Swift renderer and Xcode project are
+generated. Kotlin 2.4.21 and ComposeSwiftUI 1.0 keep the app buildable with
+Xcode 26. The Pages workflow deploys from main. Pull request builds use the
+empty catalog and have no Firebase credentials.
+
+### Architecture
+
+`core` implements V2.9 once. Kable supplies platform Bluetooth operations. One
+connection serializes complete transactions, matches notifications to commands
+and verifies uploads before committing them. The player follows the device's
+playback state, including button presses. Each app plays its own soundscape. The
+device and host have independent clocks.
+
+The shared analyzer takes mono 4 kHz PCM. The web build runs it in a separate
+Wasm worker so the UI and Bluetooth callbacks remain responsive. The phone apps
+use native decoders and background coroutines. Settings reuse the analysis.
+
+`presentation` shares form behavior and state through the Compose runtime.
+Android uses Material 3 Expressive, iOS uses
+[ComposeSwiftUI](https://github.com/NucleusFramework/ComposeSwiftUI), and the
+[Kilua](https://kilua.dev/) site uses HTML controls and IndexedDB.
+
+Hardware validation needs a physical Sensate. Check reconnect, button pause,
+soundscape playback with the screen locked and track upload on each phone.
+Firmware updates require 500-byte writes. Use only an official V2.9 image and
+keep the app open until reboot. The app checks the image structure. The device
+authenticates the signature.
 
 ## How Sensate works
 
