@@ -11,6 +11,7 @@ lockfile_mode = "merge"
 "aqua:jdx/jactionlint" = "2.7.1"
 "aqua:koalaman/shellcheck" = "0.12.0"
 "aqua:yonaskolb/XcodeGen" = { version = "2.49.0", os = ["macos"] }
+"github:jdx/fnox" = "1.51.0"
 "core:node" = "26.15.0"
 java = "temurin-25.0.5.1+2.0.LTS"
 
@@ -52,3 +53,33 @@ run = "node --experimental-strip-types scripts/fetch-catalog.ts"
 
 [hooks]
 postinstall = ["hk install --mise"]
+
+[tasks."secrets:push"]
+description = "Copy just the Android and F-Droid signing secrets to GitHub Actions"
+run = """
+set -o pipefail
+fnox export --format env OPEN_SENSATE_KEYSTORE_BASE64 OPEN_SENSATE_KEYSTORE_PASSWORD OPEN_SENSATE_KEY_ALIAS OPEN_SENSATE_KEY_PASSWORD FDROID_KEYSTORE_BASE64 FDROID_KEYSTORE_PASSWORD | gh secret set --repo sargunv/open-sensate --env-file -
+"""
+
+[tasks."build:android:release"]
+description = "Build a locally signed APK using the release key from fnox"
+run = "fnox exec --only 'OPEN_SENSATE_*' -- scripts/build-android.sh"
+
+[tasks."release:ios"]
+description = "Archive and sign locally, then upload to TestFlight"
+usage = '''
+flag "--dry-run" help="Export a signed IPA without uploading"
+flag "--version <version>" help="Marketing version (MAJOR.MINOR.PATCH)"
+flag "--build-number <number>" help="Override the Git commit count"
+'''
+run = '''
+args=()
+if [[ ${usage_dry_run:-false} == true ]]; then args+=(--dry-run); fi
+if [[ -n ${usage_version:-} ]]; then args+=(--version "$usage_version"); fi
+if [[ -n ${usage_build_number:-} ]]; then args+=(--build-number "$usage_build_number"); fi
+python3 scripts/release-ios.py "${args[@]}"
+'''
+
+[tasks."secrets:init"]
+description = "Generate new APK and F-Droid keys and back them up in fnox once"
+run = "scripts/init-signing.sh"

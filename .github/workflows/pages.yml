@@ -7,12 +7,10 @@ on:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
   group: pages
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   build:
@@ -30,11 +28,37 @@ jobs:
           mise run test
       - name: Build Kilua site and analysis worker
         run: mise run build
+      - name: Download the three newest stable Android releases
+        id: releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          tags=$(gh release list --exclude-drafts --exclude-pre-releases --limit 100 --json tagName \
+            --jq '[.[].tagName | select(test("^android-v[0-9]+[.][0-9]+[.][0-9]+$"))][:3][]')
+          if [[ -n "$tags" ]]; then
+            for tag in $tags; do
+              gh release download "$tag" --pattern "Open-Sensate-${tag#android-v}.apk" --dir "$RUNNER_TEMP/apks"
+            done
+            echo "available=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Install fdroidserver
+        if: steps.releases.outputs.available == 'true'
+        run: pipx install fdroidserver==2.4.5
+      - name: Sign F-Droid repository alongside the web app
+        if: steps.releases.outputs.available == 'true'
+        env:
+          FDROID_KEYSTORE_BASE64: ${{ secrets.FDROID_KEYSTORE_BASE64 }}
+          FDROID_KEYSTORE_PASSWORD: ${{ secrets.FDROID_KEYSTORE_PASSWORD }}
+        run: scripts/build-fdroid.sh "$RUNNER_TEMP"/apks/*.apk
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           path: dist
 
   deploy:
+    permissions:
+      pages: write
+      id-token: write
     needs: build
     runs-on: ubuntu-latest
     environment:

@@ -17,6 +17,27 @@ session. If a track is missing, download the linked vibration file and choose it
 in the app. To make your own, open **Create**, pick audio and adjust the
 preview. You can save the MIDI without a Sensate. Audio analysis runs locally.
 
+### Install on Android
+
+Get the signed APK from
+[GitHub Releases](https://github.com/sargunv/open-sensate/releases). The
+floating [nightly](https://github.com/sargunv/open-sensate/releases/tag/nightly)
+tracks main. Stable releases use `android-vX.Y.Z` tags.
+
+- **Obtainium** —
+  [track stable releases](https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22dev.sargunv.sensate%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Fsargunv%2Fopen-sensate%22%2C%22author%22%3A%22sargunv%22%2C%22name%22%3A%22Open%20Sensate%22%2C%22preferredApkIndex%22%3A0%2C%22additionalSettings%22%3A%22%7B%5C%22includePrereleases%5C%22%3Afalse%2C%5C%22fallbackToOlderReleases%5C%22%3Atrue%2C%5C%22releaseTitleAsVersion%5C%22%3Atrue%2C%5C%22versionDetection%5C%22%3Atrue%2C%5C%22apkFilterRegEx%5C%22%3A%5C%22%5EOpen-Sensate-%5B0-9%5D%2B%5C%5C%5C%5C.%5B0-9%5D%2B%5C%5C%5C%5C.%5B0-9%5D%2B%5C%5C%5C%5C.apk%24%5C%22%2C%5C%22autoApkFilterByArch%5C%22%3Atrue%2C%5C%22trackOnly%5C%22%3Afalse%7D%22%2C%22overrideSource%22%3Anull%7D)
+  or
+  [track nightlies](https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22dev.sargunv.sensate%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Fsargunv%2Fopen-sensate%22%2C%22author%22%3A%22sargunv%22%2C%22name%22%3A%22Open%20Sensate%22%2C%22preferredApkIndex%22%3A0%2C%22additionalSettings%22%3A%22%7B%5C%22includePrereleases%5C%22%3Atrue%2C%5C%22fallbackToOlderReleases%5C%22%3Atrue%2C%5C%22releaseTitleAsVersion%5C%22%3Atrue%2C%5C%22versionDetection%5C%22%3Atrue%2C%5C%22apkFilterRegEx%5C%22%3A%5C%22%5EOpen-Sensate-nightly%5C%5C%5C%5C.apk%24%5C%22%2C%5C%22autoApkFilterByArch%5C%22%3Atrue%2C%5C%22trackOnly%5C%22%3Afalse%7D%22%2C%22overrideSource%22%3Anull%7D).
+- **F-Droid** — after the first stable release, open the
+  [Open Sensate repository](https://code.sargunv.dev/open-sensate/repo/) or scan
+  its QR code with the F-Droid client.
+
+  <a href="https://code.sargunv.dev/open-sensate/repo/"><img src="https://code.sargunv.dev/open-sensate/repo/index.png" width="160" alt="Add the Open Sensate repository to F-Droid"></a>
+
+All three channels use the same application ID and
+[signing key](docs/releases.md#signing-and-recovery). A debug installation needs
+to be uninstalled before switching to signed builds.
+
 ### Development
 
 Install [mise](https://mise.jdx.dev), then run `mise install` and
@@ -39,6 +60,9 @@ wrapper and requires a JDK on its path. The Swift renderer and Xcode project are
 generated. Kotlin 2.4.21 and ComposeSwiftUI 1.0 keep the app buildable with
 Xcode 26. The Pages workflow deploys from main. Pull request builds use the
 empty catalog and have no Firebase credentials.
+
+See [Mobile releases](docs/releases.md) for Android signing, F-Droid and
+TestFlight.
 
 ### Architecture
 

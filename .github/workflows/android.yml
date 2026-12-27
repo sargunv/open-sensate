@@ -1,0 +1,99 @@
+name: Publish Android
+
+on:
+  push:
+    branches: [main]
+    tags: ["android-v[0-9]*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.ref_type == 'tag' && github.ref_name || 'nightly' }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if:
+      github.ref == 'refs/heads/main' || startsWith(github.ref,
+      'refs/tags/android-v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      version: ${{ steps.build.outputs.version }}
+      apk: ${{ steps.build.outputs.apk }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+      - run: mise run catalog
+        env:
+          FIREBASE_API_KEY: ${{ secrets.FIREBASE_API_KEY }}
+      - run: mise run test
+      - name: Build signed APK
+        id: build
+        env:
+          REF: ${{ github.ref_type == 'tag' && github.ref_name || 'nightly' }}
+          OPEN_SENSATE_KEYSTORE_BASE64:
+            ${{ secrets.OPEN_SENSATE_KEYSTORE_BASE64 }}
+          OPEN_SENSATE_KEYSTORE_PASSWORD:
+            ${{ secrets.OPEN_SENSATE_KEYSTORE_PASSWORD }}
+          OPEN_SENSATE_KEY_ALIAS: ${{ secrets.OPEN_SENSATE_KEY_ALIAS }}
+          OPEN_SENSATE_KEY_PASSWORD: ${{ secrets.OPEN_SENSATE_KEY_PASSWORD }}
+        run: |
+          if [[ "$REF" == nightly && -z "$OPEN_SENSATE_KEYSTORE_BASE64" ]]; then
+            echo "::notice::Nightlies start after mise run secrets:push."
+            exit 0
+          fi
+          scripts/build-android.sh "$REF"
+      - if: steps.build.outputs.apk != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: signed-apk
+          path: build/release/${{ steps.build.outputs.apk }}
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    if: needs.build.outputs.apk != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: signed-apk
+      - name: Publish with the installed version name as the Obtainium title
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+          VERSION: ${{ needs.build.outputs.version }}
+          APK: ${{ needs.build.outputs.apk }}
+        run: |
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            gh release create "$TAG" "$APK" --verify-tag --generate-notes --title "$VERSION"
+          else
+            if gh release view nightly >/dev/null 2>&1; then
+              gh release delete nightly --cleanup-tag --yes
+            fi
+            gh release create nightly "$APK" --target "$GITHUB_SHA" --prerelease \
+              --title "$VERSION" --notes "Latest Android build of main at $GITHUB_SHA."
+          fi
+
+  refresh-fdroid:
+    if: github.ref_type == 'tag'
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      # Only main can deploy to the Pages environment. Always use its current site.
+      - run: gh workflow run pages.yml --ref main
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
