@@ -34,8 +34,9 @@ tracks main. Stable releases use `android-vX.Y.Z` tags.
 
   <a href="https://code.sargunv.dev/open-sensate/repo/"><img src="https://code.sargunv.dev/open-sensate/repo/index.png" width="160" alt="Add the Open Sensate repository to F-Droid"></a>
 
-All three channels use the same application ID and signing key. A debug
-installation needs to be uninstalled before switching to signed builds.
+All three channels use the same application ID and
+[signing key](docs/releases.md#signing-and-recovery). A debug installation needs
+to be uninstalled before switching to signed builds.
 
 ### Development
 

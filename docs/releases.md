@@ -6,23 +6,26 @@ uploads run on a Mac.
 
 ## Android
 
-### First installation of the signing keys
+### Signing and recovery
 
-The age recipient in `fnox.toml` is the maintainer's public key. For a fork,
-replace it with your own before generating credentials. Keep a secure backup of
-the corresponding private identity.
+The APK and F-Droid index use separate keys. Their encrypted backups and the
+Apple API credentials are in `fnox.toml`. Use the maintainer's age identity on a
+trusted machine. Keep a secure backup of that identity.
 
-1. Run `mise run secrets:init` **once for a new app**. This generates separate
-   keys for signing APKs and the F-Droid index and checks that both can be
-   recovered. Keep the encrypted entries in `fnox.toml` under version control.
-   Reuse those entries on other machines. Regenerating either key breaks trust
-   for existing installations.
-2. As a repository administrator, run `mise run secrets:push` to copy the six
-   signing values to Actions. This task targets `sargunv/open-sensate`. It
-   leaves the existing `FIREBASE_API_KEY` and Apple credentials alone.
-3. Run `mise run build:android:release` to sign locally. The APK appears in
-   `build/release/`. Local builds use the current generated catalog. Run
-   `mise run catalog` first to refresh it.
+| Signing certificate | SHA-256 fingerprint                                                |
+| ------------------- | ------------------------------------------------------------------ |
+| APK                 | `06E08CE51FD03C52DACCA5AAB3F092ADCA99EEF8C2D67A57FB04AED6C98CE95A` |
+| F-Droid repository  | `E9FD1D18321D607B9EBE4F0D8E05057EAB272F2328B7F35CE29F6F7876AFC7CB` |
+
+- Run `mise run build:android:release` to sign locally. The APK appears in
+  `build/release/`. Run `mise run catalog` first to refresh the generated
+  catalog.
+- To restore GitHub Actions secrets, run `mise run secrets:push`. This copies
+  the six Android and F-Droid values to `sargunv/open-sensate` and leaves
+  `FIREBASE_API_KEY` and Apple credentials alone.
+- `mise run secrets:init` is only for a new application with an empty
+  configuration. Changing keys breaks updates for existing installations. Forks
+  should replace the age recipient and repository target before setup.
 
 ### Publish
 
@@ -42,10 +45,10 @@ the corresponding private identity.
 
 ## iOS and TestFlight
 
-On a Mac with Xcode, register the bundle ID and create the Open Sensate app
-record in App Store Connect before the first upload. Use a team API key with
-access to automatic signing and uploads. Store the following in fnox using the
-age provider. The key is the contents of the downloaded P8 file.
+Before the first upload, create the app record in App Store Connect with the
+registered bundle ID `dev.sargunv.sensate`. Signing and provisioning run on a
+Mac with Xcode. To rotate the team API key, update these encrypted entries with
+the new key's details and downloaded P8 file.
 
 ```sh
 fnox set --provider age APPLE_TEAM_ID
