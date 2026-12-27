@@ -5,3 +5,11 @@ src/generated/catalog.json
 .env.*
 mise.local.toml
 .DS_Store
+.gradle/
+.kotlin/
+**/build/
+local.properties
+iosApp/ComposeSwiftUI/
+iosApp/ComposeSwiftUIIntegrations/
+*.xcodeproj/
+DerivedData/

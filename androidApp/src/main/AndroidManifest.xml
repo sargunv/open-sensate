@@ -1,0 +1,49 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <uses-feature
+    android:name="android.hardware.bluetooth_le"
+    android:required="true"
+  />
+  <uses-permission android:name="android.permission.INTERNET" />
+  <uses-permission
+    android:name="android.permission.BLUETOOTH"
+    android:maxSdkVersion="30"
+  />
+  <uses-permission
+    android:name="android.permission.BLUETOOTH_ADMIN"
+    android:maxSdkVersion="30"
+  />
+  <uses-permission
+    android:name="android.permission.ACCESS_FINE_LOCATION"
+    android:maxSdkVersion="30"
+  />
+  <uses-permission
+    android:name="android.permission.BLUETOOTH_SCAN"
+    android:usesPermissionFlags="neverForLocation"
+  />
+  <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
+  <application
+    android:label="Open Sensate"
+    android:icon="@drawable/pebble"
+    android:allowBackup="false"
+    android:theme="@android:style/Theme.Material.Light.NoActionBar"
+  >
+    <activity
+      android:name="sensate.MainActivity"
+      android:exported="true"
+      android:launchMode="singleTop"
+    >
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN" />
+        <category android:name="android.intent.category.LAUNCHER" />
+      </intent-filter>
+    </activity>
+    <service
+      android:name="sensate.PlaybackService"
+      android:exported="false"
+      android:foregroundServiceType="mediaPlayback|connectedDevice"
+    />
+  </application>
+</manifest>

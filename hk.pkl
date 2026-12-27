@@ -4,10 +4,9 @@ import "package://github.com/jdx/hk/releases/download/v2.16.0/hk@2.16.0#/Builtin
 steps {
   ["dprint"] = Builtins.dprint
   ["jactionlint"] = Builtins.jactionlint
-  ["vp-check"] {
-    glob = List("**/*.ts", "**/*.tsx", "**/*.js", "**/*.jsx")
-    workspace_indicator = "vite.config.ts"
-    check = "cd {{workspace}} && pnpm exec vp check --no-fmt"
-    fix = "cd {{workspace}} && pnpm exec vp check --no-fmt --fix"
+  ["ktfmt"] {
+    glob = List("**/*.kt", "**/*.kts")
+    check = "ktfmt --kotlinlang-style --dry-run --set-exit-if-changed {{files}}"
+    fix = "ktfmt --kotlinlang-style {{files}}"
   }
 }
