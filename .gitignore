@@ -13,3 +13,11 @@ iosApp/ComposeSwiftUI/
 iosApp/ComposeSwiftUIIntegrations/
 *.xcodeproj/
 DerivedData/
+*.p8
+*.p12
+*.jks
+*.keystore
+*.ipa
+*.xcarchive/
+fnox.local.toml
+__pycache__/

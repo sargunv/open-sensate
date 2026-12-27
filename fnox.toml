@@ -1,0 +1,11 @@
+# :schema https://fnox.jdx.dev/schema.json
+# Only Android and F-Droid secrets go to GitHub. Apple credentials stay local.
+default_provider = "age"
+
+[providers.age]
+type = "age"
+recipients = [
+  "age1uzca57akdzmyhyzxecxnt92fcwj652n9h6xhfkfzhqg4k4ljnuqstsdmap", # sargunv
+]
+
+[secrets]

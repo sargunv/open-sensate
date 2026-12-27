@@ -28,6 +28,8 @@ the Sensate V2.9 tactile relaxation device.
 - `mise run android` and `mise run ios` build the debug apps.
 - `mise run test` runs common tests on the JVM.
 - `mise run check` and `mise run fix` run hk, ktfmt, dprint and jactionlint.
+- See `docs/releases.md` for local TestFlight upload, signed Android builds and
+  the F-Droid index published alongside the web app.
 
 ## Project invariants
 

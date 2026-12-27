@@ -1,0 +1,16 @@
+Categories:
+  - Multimedia
+  - Connectivity
+License: Unknown
+SourceCode: https://github.com/sargunv/open-sensate
+IssueTracker: https://github.com/sargunv/open-sensate/issues
+Changelog: https://github.com/sargunv/open-sensate/releases
+
+AutoName: Open Sensate
+Summary: Control a Sensate V2.9 over Bluetooth
+Description: |-
+  Play sessions, pair local audio with vibration tracks, and manage your
+  Sensate. Create and export vibration tracks from recordings on your phone.
+
+  This unofficial app requires a Sensate V2.9 for playback. It does not
+  include Sensate audio, vibration files or firmware.

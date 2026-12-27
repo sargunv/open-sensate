@@ -9,8 +9,18 @@ android {
     defaultConfig {
         minSdk = 26
         targetSdk = 37
-        versionCode = 1
-        versionName = "0.1"
+        versionCode = System.getenv("OPEN_SENSATE_VERSION_CODE")?.toInt() ?: 1
+        versionName = System.getenv("OPEN_SENSATE_VERSION_NAME") ?: "0.1.0"
+    }
+    System.getenv("OPEN_SENSATE_KEYSTORE")?.let { path ->
+        val signing =
+            signingConfigs.create("release") {
+                storeFile = file(path)
+                storePassword = System.getenv("OPEN_SENSATE_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("OPEN_SENSATE_KEY_ALIAS")
+                keyPassword = System.getenv("OPEN_SENSATE_KEY_PASSWORD")
+            }
+        buildTypes.getByName("release").signingConfig = signing
     }
     buildFeatures { compose = true }
     sourceSets["main"].assets.directories.add("../src/generated")
