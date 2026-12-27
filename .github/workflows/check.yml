@@ -18,7 +18,7 @@ jobs:
       - run: mise run catalog
       - run: mise run check
       - run:
-          ./gradlew :core:jvmTest :androidApp:assembleDebug
+          ./gradlew --info :core:jvmTest :androidApp:assembleDebug
           :androidApp:lintDebug :web:pages
       - name: Check Pages artifact
         run: |
